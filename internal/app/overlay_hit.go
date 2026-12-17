@@ -255,6 +255,9 @@ func (m *OS) modalBand(h int) (top, room int) {
 // previews the chrome (see previewsChrome) is centred beside the rail and
 // between the docks instead, so it does not cover what it previews.
 func (m *OS) overlayOrigin(kind string, geo overlay.Geometry) (int, int) {
+	if kind == gotoLayerID && m.gotoDropsDown() {
+		return m.dropDownOrigin(kind, geo)
+	}
 	if !previewsChrome(kind) {
 		return m.screenOrigin(kind, geo)
 	}
@@ -291,6 +294,24 @@ func (m *OS) screenOrigin(kind string, geo overlay.Geometry) (int, int) {
 	y := top + m.overlayAnchorY(kind, geo.Height, room) + off[1]
 	x = max(min(x, rw-geo.Width), 0)
 	y = max(min(y, rh-geo.Height), 0)
+	return x, y
+}
+
+// gotoDropsDown reports whether go-to opens as a drop-down in the top left,
+// beside the sidebar, and not as a panel at the screen centre.
+func (m *OS) gotoDropsDown() bool {
+	return m.Settings.GotoPosition == config.GotoPositionTopLeft
+}
+
+// dropDownOrigin is overlayOrigin for a panel hung in the top left of the
+// columns and rows the panes have: against a sidebar on the left and under a
+// dock at the top, shifted by its drag offset and kept on screen.
+func (m *OS) dropDownOrigin(kind string, geo overlay.Geometry) (int, int) {
+	rw, rh := m.GetRenderWidth(), m.GetRenderHeight()
+	r := m.viewReserve()
+	off := m.overlayOffset(kind)
+	x := max(min(r.Left+off[0], rw-geo.Width), 0)
+	y := max(min(r.Top+off[1], rh-geo.Height), 0)
 	return x, y
 }
 

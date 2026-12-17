@@ -424,7 +424,16 @@ func (m *OS) composeLayers(canvas *frameCanvas, layers []*lipgloss.Layer, paneLa
 		!m.gradient.on && m.hints == nil && m.paneLabels == nil && !m.dropZoneShown && !m.dropRingOn()
 	if quiet && m.Settings.ModalDim > 0 {
 		for i := range ordered {
-			if l := ordered[i].layer; l != nil && scrimBehind(l.GetID()) {
+			if l := ordered[i].layer; l != nil && m.scrimsBehind(l.GetID()) {
+				quiet = false
+				break
+			}
+		}
+	}
+	_, acrylic := m.acrylicOpacity()
+	if quiet && acrylic {
+		for i := range ordered {
+			if l := ordered[i].layer; l != nil && acrylicLayer(l.GetID()) {
 				quiet = false
 				break
 			}
@@ -526,13 +535,20 @@ func (m *OS) composeLayers(canvas *frameCanvas, layers []*lipgloss.Layer, paneLa
 			m.applyScrim(canvas, popupDim)
 			scrimmed, chromeScrim = true, true
 		}
-		if !scrimmed && m.Settings.ModalDim > 0 && scrimBehind(cl.layer.GetID()) {
+		if !scrimmed && m.Settings.ModalDim > 0 && m.scrimsBehind(cl.layer.GetID()) {
 			// Image glyphs first, so the scrim fades them like text.
 			m.drawImageSymbols(canvas)
 			m.applyScrim(canvas, m.Settings.ModalDim)
 			scrimmed = true
 		}
+		glass := acrylic && acrylicLayer(cl.layer.GetID())
+		if glass {
+			m.acrylicSave(canvas, cl.bounds)
+		}
 		m.drawComposedLayer(canvas, cl, painted, &grounds, area)
+		if glass {
+			m.acrylicBlend(canvas, cl.bounds)
+		}
 		drawPane(cl.layer.GetID())
 		if chromeScrim && scrimmedChrome(cl.layer.GetID()) {
 			m.applyScrimIn(canvas, cl.bounds, popupDim)

@@ -164,6 +164,14 @@ type Settings struct {
 	// Set via appearance.whichkey_position config
 	WhichKeyPosition string
 
+	// OverlayOpacity is the percent the which-key popup and go-to cover what
+	// is behind them. 100 is opaque. Set via appearance.overlay_opacity.
+	OverlayOpacity int `opt:"appearance.overlay_opacity"`
+
+	// GotoPosition is where go-to opens: GotoPositionCenter or
+	// GotoPositionTopLeft. Set via appearance.goto_position.
+	GotoPosition string `opt:"appearance.goto_position"`
+
 	// WrapLists makes a single step off either end of a list land on the other
 	// end: up on the first row goes to the last. Set via appearance.wrap_lists.
 	// See internal/listnav.
@@ -1067,6 +1075,8 @@ func DefaultSettings() Settings {
 		UseASCIIOnly:                false,
 		Motion:                      MotionFull,
 		ModalDim:                    ModalDimDefault,
+		OverlayOpacity:              OverlayOpacityMax,
+		GotoPosition:                GotoPositionCenter,
 		PopupDim:                    PopupDimDefault,
 		AnimationsSuppressed:        false,
 		AlwaysConfirmQuit:           false,

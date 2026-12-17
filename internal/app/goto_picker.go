@@ -128,6 +128,8 @@ type gotoPickerState struct {
 	filteredFor string
 	built       bool
 	parseErr    string
+	// words is the query's fuzzy words, which a row picks out of its label.
+	words string
 	// sig is the rail's signature the rows were built at. The listing of the
 	// other sessions arrives off the UI goroutine, so a picker opened before
 	// it lands lists their panes once it has.
@@ -640,13 +642,14 @@ func (m *OS) gotoFiltered() []gotoRow {
 	if g.built && g.filteredFor == g.list.Query.String() {
 		return g.filtered
 	}
-	g.filtered, g.parseErr = nil, ""
+	g.filtered, g.parseErr, g.words = nil, "", ""
 	g.filteredFor, g.built = g.list.Query.String(), true
 	q, err := parseGotoQuery(g.list.Query.String())
 	if err != nil {
 		g.parseErr = err.Error()
 		return nil
 	}
+	g.words = q.text
 	everything := strings.TrimSpace(g.list.Query.String()) == ""
 	type scored struct {
 		row   gotoRow

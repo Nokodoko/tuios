@@ -556,6 +556,8 @@ type AppearanceConfig struct {
 	ConfirmQuit              *bool                   `toml:"confirm_quit"`                 // Always show quit confirmation dialog (default: false). When false, only shown if foreground processes are running.
 	WhichKeyEnabled          *bool                   `toml:"whichkey_enabled"`             // Show which-key popup after pressing leader key (default: true)
 	WhichKeyPosition         string                  `toml:"whichkey_position"`            // Which-key popup position: bottom-right, bottom-left, top-right, top-left, center (default: bottom-right)
+	OverlayOpacity           int                     `toml:"overlay_opacity"`              // Percent the which-key popup and go-to cover what is behind them; below 100 the screen shows through (default: 100, min: 40, max: 100)
+	GotoPosition             string                  `toml:"goto_position"`                // Where go-to opens: center, or top-left as a drop-down beside the sidebar (default: center)
 	WrapLists                *bool                   `toml:"wrap_lists"`                   // Up on a list's first row goes to its last, and down on the last to the first (default: true)
 	WindowTitlePosition      string                  `toml:"window_title_position"`        // Window title position: bottom, top, hidden (default: top). Shows CustomName if set, else terminal title.
 	WindowTitleStyle         string                  `toml:"window_title_style"`           // Title shape: pill, tab, plain (default: pill)
@@ -1323,6 +1325,8 @@ func DefaultConfig() *UserConfig {
 			Glyphs:                   theme.GlyphSetNone,
 			Motion:                   MotionFull,
 			ModalDim:                 new(ModalDimDefault),
+			OverlayOpacity:           OverlayOpacityMax,
+			GotoPosition:             GotoPositionCenter,
 			PopupDim:                 new(PopupDimDefault),
 			PanelPadding:             overlay.DefaultPanelPadding,
 			ClockFormat:              DefaultClockFormat,

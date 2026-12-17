@@ -143,6 +143,12 @@ func scrimBehind(id string) bool {
 	return ok && modalOverlays[i].scrim
 }
 
+// scrimsBehind is scrimBehind on this client: go-to opened as a drop-down
+// hangs off the corner like a menu and leaves the screen as it is.
+func (m *OS) scrimsBehind(id string) bool {
+	return scrimBehind(id) && !(id == gotoLayerID && m.gotoDropsDown())
+}
+
 // applyScrim darkens every cell on the canvas by dim percent. It runs once
 // per frame at most, before the popup or first modal layer is drawn.
 func (m *OS) applyScrim(canvas *frameCanvas, dim int) {

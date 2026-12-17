@@ -96,6 +96,19 @@ const (
 	PopupDimDefault = 0
 	// PopupDimMax caps it for the same reason as ModalDimMax.
 	PopupDimMax = 90
+
+	// OverlayOpacityMax is an overlay that hides what is behind it, which is
+	// what one is when nothing sets appearance.overlay_opacity.
+	OverlayOpacityMax = 100
+	// OverlayOpacityMin is the least an overlay may cover. Under it the
+	// overlay's own text is no easier to read than the screen behind.
+	OverlayOpacityMin = 40
+)
+
+// Where go-to opens, for appearance.goto_position.
+const (
+	GotoPositionCenter  = "center"
+	GotoPositionTopLeft = "top-left"
 )
 
 // migrateAnimationsEnabled folds the old on/off appearance.animations_enabled

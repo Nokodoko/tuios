@@ -163,6 +163,12 @@ func (m *OS) OverlayMouseMotion(x, y int) bool {
 		rw, rh := m.GetRenderWidth(), m.GetRenderHeight()
 		centerX := (rw - h.Geo.Width) / 2
 		centerY := (rh - h.Geo.Height) / 2
+		// The offset is from where the panel is placed with none, which for
+		// a drop-down is its corner. See dropDownOrigin.
+		if h.Kind == gotoLayerID && m.gotoDropsDown() {
+			r := m.viewReserve()
+			centerX, centerY = r.Left, r.Top
+		}
 		m.setOverlayOffset(m.OverlayDrag.Kind, x-m.OverlayDrag.OffsetX-centerX, y-m.OverlayDrag.OffsetY-centerY)
 		return true
 	}

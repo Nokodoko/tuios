@@ -143,6 +143,7 @@ var (
 	DockbarPositions     = []string{"bottom", "top", "hidden"}
 	SidebarPositions     = []string{"left", "right", "hidden"}
 	WhichKeyPositions    = []string{"bottom-right", "bottom-left", "top-right", "top-left", "center"}
+	GotoPositions        = []string{GotoPositionCenter, GotoPositionTopLeft}
 	WindowTitlePositions = []string{"bottom", "top", "hidden"}
 	// DockPrefixIndicators are where an armed leader shows: on the dock's
 	// mode pill, or on the floating badge it had before the pill could.
@@ -368,6 +369,18 @@ var optionSpecs = []Option{
 		Description: "How much the screen behind a modal panel is darkened, as a percent. 0 is off.",
 		Min:         0, Max: ModalDimMax,
 		Percent: true,
+	},
+	{
+		Path: "appearance.overlay_opacity", Type: OptionInt, Section: "appearance",
+		Description: "How much the which-key popup and go-to cover what is behind them, as a percent. Below 100 the screen shows through.",
+		Min:         OverlayOpacityMin, Max: OverlayOpacityMax,
+		Percent: true,
+		Zero:    ZeroIsDefault,
+	},
+	{
+		Path: "appearance.goto_position", Type: OptionString, Section: "appearance",
+		Description: "Where go-to opens: center, or top-left as a drop-down beside the sidebar",
+		Accepted:    GotoPositions,
 	},
 	{
 		Path: "appearance.popup_dim", Type: OptionInt, Section: "appearance",

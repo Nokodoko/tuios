@@ -4,14 +4,24 @@ import (
 	"image/color"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/Gaurav-Gosain/tuios/internal/overlay"
 	"github.com/Gaurav-Gosain/tuios/internal/plural"
+	"github.com/Gaurav-Gosain/tuios/internal/theme"
+	"github.com/Gaurav-Gosain/tuios/pkg/fuzzy"
 )
 
 const (
 	gotoPickerWidth = 80
+	// gotoDropDownWidth is the picker hung in the corner: a menu's width,
+	// which leaves the panes beside it in view.
+	gotoDropDownWidth = 64
+	// gotoPlaceholder is what the filter line says before anything is typed.
+	gotoPlaceholder = "Filter..."
 	// gotoTagWidth is the kind tag's column: the longest tag and two spaces.
 	gotoTagWidth = len("workspace") + 2
 	// gotoMinRows is room for the empty message and its hint.
@@ -36,10 +46,10 @@ func (m *OS) renderGotoPicker() (string, overlay.Geometry, []overlayRowHit) {
 	}
 	return m.renderListOverlay(listOverlay{
 		Title:      "Go to",
-		Width:      gotoPickerWidth,
+		Width:      m.gotoWidth(),
 		MaxVisible: visible,
 		Search:     true,
-		SearchLine: func(width int) string { return gotoPicker().searchLine(m, width) },
+		SearchLine: m.gotoSearchLine,
 		Count:      len(rows),
 		Selected:   g.list.Cursor,
 		Scroll:     &g.list.Scroll,
@@ -65,6 +75,89 @@ func (m *OS) renderGotoPicker() (string, overlay.Geometry, []overlayRowHit) {
 	})
 }
 
+// gotoWidth is the picker's preferred inner width where it opens.
+func (m *OS) gotoWidth() int {
+	if m.gotoDropsDown() {
+		return gotoDropDownWidth
+	}
+	return gotoPickerWidth
+}
+
+// gotoSearchLine is the filter line: the sigil, the query with its caret, and
+// at the right how many places match of how many there are. An empty query
+// shows the caret on a muted placeholder.
+func (m *OS) gotoSearchLine(width int) string {
+	g := &m.gotoPicker
+	pal := m.overlayUI()
+	bg := pal.Surface
+	count := overlay.Style(bg).Foreground(pal.FgMute).Render(strconv.Itoa(len(m.gotoFiltered())) + "/" + strconv.Itoa(len(g.rows)))
+	room := width - lipgloss.Width(count) - 1
+	if room < lipgloss.Width(overlay.Sigil())+2 {
+		// The shared line draws its sigil and a caret whatever the room.
+		return ansi.Truncate(gotoPicker().searchLine(m, width), max(width, 0), "")
+	}
+	line := gotoPicker().searchLine(m, room)
+	if g.list.Query.String() == "" {
+		sigil := overlay.Style(bg).Foreground(theme.Readable(pal.AccentBright, bg)).Bold(true).Render(overlay.Sigil())
+		hint := overlay.Truncate(gotoPlaceholder, room-lipgloss.Width(overlay.Sigil()))
+		first, size := utf8.DecodeRuneInString(hint)
+		line = sigil
+		if size > 0 {
+			line += overlay.Cursor(string(first), bg, pal.FgMute) +
+				overlay.Style(bg).Foreground(pal.FgMute).Italic(true).Render(hint[size:])
+		}
+	}
+	return overlay.Fill(line, width-lipgloss.Width(count), bg) + count
+}
+
+// gotoRowMarker is the two-cell marker a go-to row opens with: a bullet on
+// the cursor row.
+func gotoRowMarker(selected bool) string {
+	switch {
+	case !selected:
+		return "  "
+	case overlay.UseASCII():
+		return "> "
+	}
+	return "• "
+}
+
+// gotoLabel draws a row's label with the characters the fuzzy words matched
+// in match and the rest in base. A row the words matched only outside its
+// label, in a folder or a message, is drawn in base.
+func gotoLabel(label, words string, base, match lipgloss.Style) string {
+	if words == "" {
+		return base.Render(label)
+	}
+	res, ok := fuzzy.Find(words, label)
+	if !ok || len(res.Positions) == 0 {
+		return base.Render(label)
+	}
+	var b strings.Builder
+	at := 0
+	for i := 0; i < len(res.Positions); {
+		start := res.Positions[i]
+		if start < at || start >= len(label) {
+			break
+		}
+		end := start
+		for i < len(res.Positions) && res.Positions[i] == end {
+			_, size := utf8.DecodeRuneInString(label[end:])
+			end += size
+			i++
+		}
+		if start > at {
+			b.WriteString(base.Render(label[at:start]))
+		}
+		b.WriteString(match.Render(label[start:end]))
+		at = end
+	}
+	if at < len(label) {
+		b.WriteString(base.Render(label[at:]))
+	}
+	return b.String()
+}
+
 // gotoVisible is how many rows the go-to list shows: as many as match, up to
 // listOverlayRows, and never fewer than it has shown since it opened (see
 // gotoPickerState.tallest). A small session gets a small picker.
@@ -84,8 +177,10 @@ func (m *OS) gotoPickerRow(r gotoRow, selected bool, rowBg color.Color, pal over
 	if selected {
 		labelColor = pal.Fg
 	}
+	base := overlay.Style(rowBg).Foreground(labelColor).Bold(selected)
+	match := overlay.Style(rowBg).Foreground(theme.Readable(pal.AccentBright, rowBg)).Bold(true)
 	left := overlay.Style(rowBg).Foreground(tagColor).Render(tag+strings.Repeat(" ", gotoTagWidth-len(tag))) +
-		overlay.Style(rowBg).Foreground(labelColor).Bold(selected).Render(printableTitle(gotoRowLabel(r)))
+		gotoLabel(printableTitle(gotoRowLabel(r)), m.gotoPicker.words, base, match)
 	if r.kind == gotoSession && r.space != "" {
 		left += overlay.Style(rowBg).Foreground(pal.FgMute).Render(" [space: " + printableTitle(r.space) + "]")
 	}
@@ -112,7 +207,7 @@ func (m *OS) gotoPickerRow(r gotoRow, selected bool, rowBg color.Color, pal over
 		return m.gotoPaneRow(r, selected, left, rowBg, pal, width)
 	}
 	right += overlay.Style(rowBg).Render("  ") + gotoCurrentCell(r, rowBg, pal)
-	return listRowSpans(width, listRowMarker(selected), left, right, rowBg, pal)
+	return listRowSpans(width, gotoRowMarker(selected), left, right, rowBg, pal)
 }
 
 // gotoCurrentWord marks the place the client is on. It is the last column of
@@ -138,7 +233,7 @@ const gotoDirMin = 10
 // middle so its start and its last folder both stay, and it goes first when
 // the row is narrow.
 func (m *OS) gotoPaneRow(r gotoRow, selected bool, left string, rowBg color.Color, pal overlay.Palette, width int) string {
-	marker := listRowMarker(selected)
+	marker := gotoRowMarker(selected)
 	current := gotoCurrentCell(r, rowBg, pal)
 	right := current
 	if r.dir != "" {

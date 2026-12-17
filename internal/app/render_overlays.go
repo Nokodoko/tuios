@@ -611,7 +611,7 @@ func (m *OS) renderOverlays() []*lipgloss.Layer {
 			X(overlayX).
 			Y(overlayY).
 			Z(z).
-			ID("whichkey")
+			ID(whichKeyLayerID)
 
 		layers = append(layers, whichKeyLayer)
 	}

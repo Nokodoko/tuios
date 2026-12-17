@@ -686,8 +686,10 @@ type OS struct {
 	// kept is what the canvas was drawn from, for a frame that keeps it, and
 	// canvasKept says the last frame kept it. frameRows marks the rows composes changed since the screen was last
 	// handed a frame, and frameRowsAll says any row may have. See compose.go.
-	kept         keptCanvas
-	canvasKept   bool
+	kept       keptCanvas
+	canvasKept bool
+	// acrylic is the cells the overlay being drawn covers. See acrylic.go.
+	acrylic      acrylicPass
 	frameRows    []bool
 	frameRowsAll bool
 	// railFit is the rail's row budget scratch, reused by every row the rail
