@@ -291,7 +291,7 @@ terminal window it started in. New panes are tiled. See
 | <kbd>Prefix</kbd>+<kbd>d</kbd> | Detach in a daemon session, otherwise back to Window Management mode |
 | <kbd>z</kbd> (WM) or <kbd>Prefix</kbd>+<kbd>z</kbd> | Toggle pane zoom |
 | <kbd>Prefix</kbd>+<kbd>Space</kbd> | Toggle BSP tiling |
-| <kbd>Prefix</kbd>+<kbd>[</kbd> | Enter copy mode (vim scrollback) |
+| <kbd>Prefix</kbd>+<kbd>[</kbd> | Enter copy mode (vim scrollback). <kbd>[</kbd> is the default; rebind it with `prefix_selection` in `[keybindings.prefix_mode]` |
 | <kbd>Prefix</kbd>+<kbd>S</kbd> | Go to a session |
 | <kbd>Prefix</kbd>+<kbd>L</kbd> then <kbd>l</kbd>/<kbd>s</kbd> | Load/Save layout template |
 | <kbd>Prefix</kbd>+<kbd>?</kbd> | Help overlay |
