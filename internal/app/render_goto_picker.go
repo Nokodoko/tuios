@@ -16,10 +16,9 @@ import (
 )
 
 const (
+	// gotoPickerWidth is the picker's preferred inner width, at the centre
+	// and as the corner drop-down alike: its rows need the room.
 	gotoPickerWidth = 80
-	// gotoDropDownWidth is the picker hung in the corner: a menu's width,
-	// which leaves the panes beside it in view.
-	gotoDropDownWidth = 64
 	// gotoPlaceholder is what the filter line says before anything is typed.
 	gotoPlaceholder = "Filter..."
 	// gotoTagWidth is the kind tag's column: the longest tag and two spaces.
@@ -46,7 +45,7 @@ func (m *OS) renderGotoPicker() (string, overlay.Geometry, []overlayRowHit) {
 	}
 	return m.renderListOverlay(listOverlay{
 		Title:      "Go to",
-		Width:      m.gotoWidth(),
+		Width:      gotoPickerWidth,
 		MaxVisible: visible,
 		Search:     true,
 		SearchLine: m.gotoSearchLine,
@@ -73,14 +72,6 @@ func (m *OS) renderGotoPicker() (string, overlay.Geometry, []overlayRowHit) {
 			return m.gotoPickerRow(rows[i], selected, rowBg, pal, width)
 		},
 	})
-}
-
-// gotoWidth is the picker's preferred inner width where it opens.
-func (m *OS) gotoWidth() int {
-	if m.gotoDropsDown() {
-		return gotoDropDownWidth
-	}
-	return gotoPickerWidth
 }
 
 // gotoSearchLine is the filter line: the sigil, the query with its caret, and

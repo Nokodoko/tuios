@@ -176,8 +176,8 @@ func TestGotoDropsDownInTheTopLeftBesideTheSidebar(t *testing.T) {
 	if hit.OriginX != r.Left || hit.OriginY != r.Top {
 		t.Errorf("drop-down at %d,%d, want the pane area's corner %d,%d", hit.OriginX, hit.OriginY, r.Left, r.Top)
 	}
-	if hit.Geo.Width >= centred.Geo.Width {
-		t.Errorf("drop-down is %d wide, want narrower than the centred %d", hit.Geo.Width, centred.Geo.Width)
+	if hit.Geo.Width != centred.Geo.Width || hit.Geo.Height != centred.Geo.Height {
+		t.Errorf("drop-down is %dx%d, want the centred panel's %dx%d", hit.Geo.Width, hit.Geo.Height, centred.Geo.Width, centred.Geo.Height)
 	}
 	if m.scrimsBehind(gotoLayerID) {
 		t.Error("the screen is dimmed behind the drop-down")
