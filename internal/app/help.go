@@ -848,7 +848,7 @@ func FixedKeyGroups(leader string) []FixedKeyGroup {
 		leader = config.DefaultLeaderKey
 	}
 	return []FixedKeyGroup{
-		{ID: "copy_mode", Name: "Copy mode", Bindings: copyModeKeys(leader + ", [")},
+		{ID: "copy_mode", Name: "Copy mode", Bindings: copyModeKeys()},
 		{ID: "hints_mode", Name: "Hints mode", Bindings: hintsModeKeys(leader)},
 		{ID: "message_view", Name: "Message view", Bindings: messageViewKeys()},
 		{ID: "spotlight", Name: "Spotlight", Bindings: spotlightOffKeys()},
