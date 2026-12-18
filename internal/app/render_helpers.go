@@ -299,7 +299,7 @@ func paneName(window *terminal.Window, s *config.Settings) string {
 func windowTitleText(window *terminal.Window, markState string, position int, maxWidth int, s *config.Settings) string {
 	// Titles reach the badge as chrome, laundered by paneName; our own state
 	// glyph is added below, untouched.
-	windowName := paneName(window, s)
+	windowName := collapseTitleGaps(paneName(window, s))
 
 	if windowName != "" || s.WindowTitleFormat != "" {
 		// A format that mentions only {index} or {cwd} still has something to
@@ -454,7 +454,7 @@ func (m *OS) windowBorderRows(width int, color color.Color, window *terminal.Win
 	// are the ones it drew on.
 	badge := ""
 	if titlePos == "top" && windowName != "" {
-		badge = windowTitleBadge(windowName, markState, m.titleInk(window, color), &m.Settings)
+		badge = segmentedTitleBadge(windowName, markState, m.titleInk(window, color), color, width-ownerW, buttonsWidth, &m.Settings)
 	}
 	badge += ownerTag
 	row := layoutBorderRow(badge, buttons, width, color, true, &m.Settings)
