@@ -1115,6 +1115,10 @@ func (m *OS) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if shot := m.GotoPreviewWanted(); shot != nil {
 		agents = tea.Batch(agents, shot)
 	}
+	// And the buffer a frame of the buffer chooser previewed.
+	if text := m.BufferPreviewWanted(); text != nil {
+		agents = tea.Batch(agents, text)
+	}
 	// The selected agent's artifacts, read once and again when a surface
 	// opens or closes.
 	if arts := m.CockpitArtifactsWanted(); arts != nil {
@@ -2645,6 +2649,10 @@ func (m *OS) handleMsg(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 
 	case PasteBuffersLoadedMsg:
 		m.handlePasteBuffersLoaded(msg)
+		return m, nil
+
+	case PasteBufferPreviewMsg:
+		m.handlePasteBufferPreview(msg)
 		return m, nil
 
 	case PasteBufferDeletedMsg:

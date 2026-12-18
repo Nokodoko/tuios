@@ -24,16 +24,21 @@ import (
 // picker opened again reads again.
 
 const (
-	// gotoSplitWidth is the picker's preferred inner width with a preview,
-	// and gotoSplitMin the narrowest fitted width that has one.
-	gotoSplitWidth = 170
-	gotoSplitMin   = 110
-	// gotoSplitListShare is the percent of the width the list keeps, and
-	// gotoSplitListMin the least it keeps.
-	gotoSplitListShare = 45
-	gotoSplitListMin   = 56
-	// gotoSplitRows is how many rows the list and the preview have.
-	gotoSplitRows = 24
+	// A picker with a preview has telescope.nvim's proportions, which are
+	// its defaults for the horizontal layout: listSplitWide percent of the
+	// screen's columns and listSplitTall percent of its rows.
+	listSplitWide = 80
+	listSplitTall = 90
+	// listSplitFrame is the columns of a panel that are not its inner
+	// width, and listSplitChrome the rows that are not the list's.
+	listSplitFrame  = 4
+	listSplitChrome = 10
+	// listSplitMin is the narrowest fitted inner width that has a preview,
+	// and listSplitListMin the least of it the list keeps.
+	listSplitMin     = 92
+	listSplitListMin = 40
+	// listSplitMinRows is the fewest rows the list and the preview ask for.
+	listSplitMinRows = 10
 	// gotoPreviewTimeout bounds the capture-pane call.
 	gotoPreviewTimeout = 5 * time.Second
 )
@@ -72,12 +77,34 @@ func (m *OS) gotoLayout() (width, preview int) {
 	if m.gotoDropsDown() {
 		return gotoPickerWidth, 0
 	}
-	w := m.panelWidth(gotoSplitWidth)
-	if w < gotoSplitMin {
-		return gotoPickerWidth, 0
+	return m.listSplit(gotoPickerWidth)
+}
+
+// listSplit is the preferred inner width of a picker that previews the row
+// under its cursor, and of it the preview's. On a screen too narrow for both
+// it is alone, the picker's width as a list, and 0.
+func (m *OS) listSplit(alone int) (width, preview int) {
+	rw := m.GetRenderWidth()
+	w := m.panelWidth(rw*listSplitWide/100 - listSplitFrame)
+	if w < listSplitMin {
+		return alone, 0
 	}
-	list := max(w*gotoSplitListShare/100, gotoSplitListMin)
-	return w, w - list - 1
+	// The preview's width by the screen's, as telescope gives it.
+	switch {
+	case rw < 150:
+		preview = rw * 40 / 100
+	case rw < 200:
+		preview = 80
+	default:
+		preview = 120
+	}
+	return w, min(preview, w-1-listSplitListMin)
+}
+
+// listSplitRows is how many rows the list and the preview of such a picker
+// ask for. The renderer fits them to the screen.
+func (m *OS) listSplitRows() int {
+	return max(m.GetRenderHeight()*listSplitTall/100-listSplitChrome, listSplitMinRows)
 }
 
 // gotoPreviewPane is the pane a row's preview shows and the words over it.

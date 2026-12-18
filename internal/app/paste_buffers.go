@@ -65,6 +65,8 @@ type bufferChooser struct {
 	// target is the pane focused when the chooser opened, which its paste
 	// goes to.
 	target string
+	// pv is the texts the preview read. See paste_buffers_preview.go.
+	pv bufferPreviewState
 }
 
 // PasteBuffersLoadedMsg carries the buffer list for the chooser.
@@ -488,7 +490,8 @@ func (m *OS) BufferChooserItems() []PasteBufferItem { return m.buffers.items }
 
 // BufferChooserMove steps the chooser's selection.
 func (m *OS) BufferChooserMove(delta int) {
-	m.buffers.list.Move(delta, len(m.buffers.items), bufferChooserRows, m.listWraps(), nil)
+	_, _, rows := m.bufferChooserLayout()
+	m.buffers.list.Move(delta, len(m.buffers.items), rows, m.listWraps(), nil)
 }
 
 // BufferChooserSelect puts the chooser's selection on row idx.
@@ -559,15 +562,18 @@ func (m *OS) renderBufferChooser() (string, overlay.Geometry, []overlayRowHit) {
 	if m.buffers.err != "" {
 		empty = "Could not read the paste buffers: " + m.buffers.err
 	}
+	width, preview, rows := m.bufferChooserLayout()
 	return m.renderListOverlay(listOverlay{
-		Title:      "Paste buffers",
-		Width:      bufferChooserWidth,
-		MaxVisible: bufferChooserRows,
-		Count:      len(items),
-		Selected:   m.buffers.list.Cursor,
-		Scroll:     &m.buffers.list.Scroll,
-		EmptyMsg:   empty,
-		Pending:    m.buffers.loading,
+		Title:        "Paste buffers",
+		Width:        width,
+		MaxVisible:   rows,
+		Preview:      m.bufferPreview,
+		PreviewWidth: preview,
+		Count:        len(items),
+		Selected:     m.buffers.list.Cursor,
+		Scroll:       &m.buffers.list.Scroll,
+		EmptyMsg:     empty,
+		Pending:      m.buffers.loading,
 		Hints: []overlay.Hint{
 			{Key: overlay.EnterGlyph, Label: "paste"},
 			{Key: "d", Label: "delete"},

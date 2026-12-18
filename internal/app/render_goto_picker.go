@@ -158,7 +158,7 @@ func gotoLabel(label, words string, base, match lipgloss.Style) string {
 // gotoPickerState.tallest). A small session gets a small picker.
 func (m *OS) gotoVisible() int {
 	if _, preview := m.gotoLayout(); preview > 0 {
-		return gotoSplitRows
+		return m.listSplitRows()
 	}
 	n := max(len(m.gotoFiltered()), m.gotoPicker.tallest, gotoMinRows)
 	return min(n, listOverlayRows)
