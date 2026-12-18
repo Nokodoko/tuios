@@ -353,7 +353,7 @@ func windowTitleText(window *terminal.Window, markState string, position int, ma
 		// mode. Three dots on a title pill spent two cells of a name that had
 		// few to spare: "de..." where "deplo…" fits.
 		if maxNameLen > ansi.StringWidth(overlay.Ellipsis()) {
-			windowName = overlay.Truncate(windowName, maxNameLen)
+			windowName = truncateTitleSegments(windowName, maxNameLen)
 		} else {
 			return indicator
 		}
@@ -454,7 +454,7 @@ func (m *OS) windowBorderRows(width int, color color.Color, window *terminal.Win
 	// are the ones it drew on.
 	badge := ""
 	if titlePos == "top" && windowName != "" {
-		badge = segmentedTitleBadge(windowName, markState, m.titleInk(window, color), color, width-ownerW, buttonsWidth, &m.Settings)
+		badge = segmentedTitleBadge(windowName, markState, m.titleInk(window, color), color, width, ownerW, buttonsWidth, &m.Settings)
 	}
 	badge += ownerTag
 	row := layoutBorderRow(badge, buttons, width, color, true, &m.Settings)
