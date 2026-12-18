@@ -282,7 +282,7 @@ func TestTheOldSwitchersOpenGoto(t *testing.T) {
 	}
 	queryLine := func(f *apptest.Fixture) string {
 		for _, row := range f.Screen() {
-			if strings.Contains(row, "› ") && !strings.Contains(row, "Go to") {
+			if strings.HasPrefix(strings.TrimLeft(row, " │|"), "› ") {
 				return row
 			}
 		}

@@ -24,8 +24,16 @@ type listOverlay struct {
 	// SearchLine, when set, draws the search line in place of the sigil,
 	// the query and a cursor at its end, for a line edited with a cursor.
 	SearchLine func(width int) string
-	Count      int
-	Selected   int
+	// PromptBelow draws the search line under the list and not over it.
+	PromptBelow bool
+	// Preview, when PreviewWidth is over 0, fills a column that wide at the
+	// right of the list, behind a divider: at most rows lines, each at most
+	// width cells and carrying its own colours. PreviewWidth is of the fitted
+	// panel width, and the list keeps the rest.
+	Preview      func(width, rows int) []string
+	PreviewWidth int
+	Count        int
+	Selected     int
 	// Scroll points at the caller's scroll offset; the renderer clamps it to the
 	// rows it can actually show, which depends on the screen height.
 	Scroll *int
@@ -100,7 +108,13 @@ func (m *OS) renderListOverlay(cfg listOverlay) (string, overlay.Geometry, []ove
 		scroll = *cfg.Scroll
 	}
 
-	var lines []string
+	listW, previewW := cfg.Width, 0
+	if cfg.Preview != nil && cfg.PreviewWidth > 0 && cfg.PreviewWidth < cfg.Width-1 {
+		previewW = cfg.PreviewWidth
+		listW = cfg.Width - previewW - 1
+	}
+
+	var lines, prompt []string
 	rowYOffset := 0
 	if cfg.Search {
 		search := overlay.Style(bg).Foreground(pal.AccentBright).Bold(true).Render(overlay.Sigil()) +
@@ -109,9 +123,14 @@ func (m *OS) renderListOverlay(cfg listOverlay) (string, overlay.Geometry, []ove
 		if cfg.SearchLine != nil {
 			search = cfg.SearchLine(cfg.Width)
 		}
-		lines = append(lines, search, overlay.Rule(cfg.Width, bg, pal))
-		rowYOffset = 2
+		if cfg.PromptBelow {
+			prompt = []string{overlay.Rule(cfg.Width, bg, pal), search}
+		} else {
+			lines = append(lines, search, overlay.Rule(cfg.Width, bg, pal))
+			rowYOffset = 2
+		}
 	}
+	listTop := len(lines)
 
 	start := scroll
 	end := min(start+cfg.MaxVisible, cfg.Count)
@@ -119,7 +138,7 @@ func (m *OS) renderListOverlay(cfg listOverlay) (string, overlay.Geometry, []ove
 	for i := start; i < end; i++ {
 		st := overlay.RowState{Cursor: i == cfg.Selected, Focused: !cfg.Unfocused}
 		rowBg := pal.Ground(st, bg)
-		lines = append(lines, pal.Row(cfg.RenderRow(i, i == cfg.Selected, rowBg, pal, cfg.Width), cfg.Width, st, bg))
+		lines = append(lines, pal.Row(cfg.RenderRow(i, i == cfg.Selected, rowBg, pal, listW), listW, st, bg))
 		shown++
 	}
 	if cfg.Count == 0 && !cfg.Pending {
@@ -130,7 +149,7 @@ func (m *OS) renderListOverlay(cfg listOverlay) (string, overlay.Geometry, []ove
 		if empty.Hint.Key == "" {
 			empty.Hint = overlay.Hint{Key: "esc", Label: "close"}
 		}
-		lines = append(lines, empty.Lines(cfg.Width, cfg.MaxVisible, bg, pal)...)
+		lines = append(lines, empty.Lines(listW, cfg.MaxVisible, bg, pal)...)
 		shown = cfg.MaxVisible
 	}
 	for shown < cfg.MaxVisible {
@@ -150,6 +169,17 @@ func (m *OS) renderListOverlay(cfg listOverlay) (string, overlay.Geometry, []ove
 	} else {
 		lines = append(lines, overlay.Style(bg).Render(" "))
 	}
+	if previewW > 0 {
+		side := cfg.Preview(previewW, len(lines)-listTop)
+		bar := overlay.Style(bg).Foreground(pal.FgMute).Render(listDivider())
+		for i := listTop; i < len(lines); i++ {
+			cell := ""
+			if n := i - listTop; n < len(side) {
+				cell = side[n]
+			}
+			lines[i] = overlay.Fill(lines[i], listW, bg) + bar + overlay.Fill(cell, previewW, bg)
+		}
+	}
 	detailRow := -1
 	if cfg.DetailFor != nil {
 		if detail := cfg.DetailFor(cfg.Width); len(detail) > 0 {
@@ -164,6 +194,7 @@ func (m *OS) renderListOverlay(cfg listOverlay) (string, overlay.Geometry, []ove
 			}
 		}
 	}
+	lines = append(lines, prompt...)
 
 	panel := overlay.Panel{
 		Title: cfg.Title,
@@ -176,15 +207,27 @@ func (m *OS) renderListOverlay(cfg listOverlay) (string, overlay.Geometry, []ove
 		cfg.DetailAt(geo.BodyX, geo.BodyY+detailRow)
 	}
 
+	rowX1 := geo.Width
+	if previewW > 0 {
+		rowX1 = geo.BodyX + listW
+	}
 	rows := make([]overlayRowHit, 0, max(end-start, 0))
 	for i := start; i < end; i++ {
 		rowY := geo.BodyY + (i - start) + rowYOffset
 		rows = append(rows, overlayRowHit{
-			Rect: overlay.Rect{X0: 0, Y0: rowY, X1: geo.Width, Y1: rowY + 1},
+			Rect: overlay.Rect{X0: 0, Y0: rowY, X1: rowX1, Y1: rowY + 1},
 			Idx:  i,
 		})
 	}
 	return content, geo, rows
+}
+
+// listDivider is the bar between a list and its preview.
+func listDivider() string {
+	if overlay.UseASCII() {
+		return "|"
+	}
+	return "│"
 }
 
 // simpleOverlayPanel renders a plain informational panel (no list) for overlay

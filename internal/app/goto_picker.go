@@ -134,6 +134,8 @@ type gotoPickerState struct {
 	// other sessions arrives off the UI goroutine, so a picker opened before
 	// it lands lists their panes once it has.
 	sig uint64
+	// pv is the screens the preview read. See goto_preview.go.
+	pv gotoPreviewState
 
 	here   gotoPlace
 	recent []gotoPlace
@@ -161,6 +163,7 @@ func (m *OS) OpenGotoPickerWith(query string) {
 	g.list.Query.Set(query)
 	g.killing = gotoRow{}
 	g.tallest = 0
+	g.pv = gotoPreviewState{}
 	g.rows, g.sig = m.gotoRows(), m.sidebarSignature()
 	g.built = false
 }
@@ -171,6 +174,7 @@ func (m *OS) CloseGotoPicker() {
 	g.open = false
 	g.list.Reset()
 	g.killing = gotoRow{}
+	g.pv = gotoPreviewState{}
 	g.rows, g.filtered, g.built = nil, nil, false
 }
 

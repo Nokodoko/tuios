@@ -1111,6 +1111,10 @@ func (m *OS) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if side := m.CockpitSideWanted(); side != nil {
 		agents = tea.Batch(agents, side)
 	}
+	// The pane a frame of go-to previewed with nothing read is read now.
+	if shot := m.GotoPreviewWanted(); shot != nil {
+		agents = tea.Batch(agents, shot)
+	}
 	// The selected agent's artifacts, read once and again when a surface
 	// opens or closes.
 	if arts := m.CockpitArtifactsWanted(); arts != nil {
@@ -2778,6 +2782,10 @@ func (m *OS) handleMsg(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 
 	case InboxPeekMsg:
 		m.applyInboxPeek(msg)
+		return m, nil
+
+	case GotoPreviewMsg:
+		m.applyGotoPreview(msg)
 		return m, nil
 
 	case NavigatorLoadedMsg:

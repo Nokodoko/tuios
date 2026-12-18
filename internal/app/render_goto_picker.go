@@ -43,16 +43,20 @@ func (m *OS) renderGotoPicker() (string, overlay.Geometry, []overlayRowHit) {
 	} else if strings.TrimSpace(query) != "" {
 		empty = "No place matches '" + query + "'"
 	}
+	width, preview := m.gotoLayout()
 	return m.renderListOverlay(listOverlay{
-		Title:      "Go to",
-		Width:      gotoPickerWidth,
-		MaxVisible: visible,
-		Search:     true,
-		SearchLine: m.gotoSearchLine,
-		Count:      len(rows),
-		Selected:   g.list.Cursor,
-		Scroll:     &g.list.Scroll,
-		EmptyMsg:   empty,
+		Title:        "Go to",
+		Width:        width,
+		MaxVisible:   visible,
+		Search:       true,
+		SearchLine:   m.gotoSearchLine,
+		PromptBelow:  preview > 0,
+		Preview:      m.gotoPreviewLines,
+		PreviewWidth: preview,
+		Count:        len(rows),
+		Selected:     g.list.Cursor,
+		Scroll:       &g.list.Scroll,
+		EmptyMsg:     empty,
 		Hints: []overlay.Hint{
 			{Key: overlay.EnterGlyph, Label: "go"},
 			{Key: "@ # !", Label: "filter"},
@@ -153,6 +157,9 @@ func gotoLabel(label, words string, base, match lipgloss.Style) string {
 // listOverlayRows, and never fewer than it has shown since it opened (see
 // gotoPickerState.tallest). A small session gets a small picker.
 func (m *OS) gotoVisible() int {
+	if _, preview := m.gotoLayout(); preview > 0 {
+		return gotoSplitRows
+	}
 	n := max(len(m.gotoFiltered()), m.gotoPicker.tallest, gotoMinRows)
 	return min(n, listOverlayRows)
 }

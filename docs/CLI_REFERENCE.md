@@ -2474,7 +2474,7 @@ name alone. Some of them:
 | `modal_dim` | `0` to `90` | Percent the screen behind a modal panel is dimmed (default `30`, `0` is off). On a light ground the screen fades toward its own background instead of darkening |
 | `popup_dim` | `0` to `90` | Percent the screen behind a focused plain popup is dimmed (default `0`, off). `popup --dim` overrides it |
 | `overlay_opacity` | `40` to `100` | Percent the which-key popup and go-to cover what is behind them (default `100`, opaque). Below `100` their ground is mixed with the screen behind and blank cells show its text faintly. Off at 16 colours |
-| `goto_position` | `center`, `top-left` | Where go-to opens: at the screen centre (default), or as a drop-down in the top left beside the sidebar, with no dimming behind it |
+| `goto_position` | `center`, `top-left` | Where go-to opens: at the screen centre (default), or as a drop-down in the top left beside the sidebar, with no dimming behind it. At the centre, on a screen wide enough, the list is at the left, the screen of the place under the cursor is previewed at the right, and the filter line is at the bottom |
 | `animations_enabled` | `true`, `false` | Deprecated on/off switch: `false` sets `motion` to `none`, `true` to `full` |
 | `hide_window_buttons` | `true`, `false` | Hide window buttons |
 | `window_button_style` | `pill`, `dots` | How the window controls are drawn. On the left, the pill order is close, zoom, minimize, so close sits at the outer corner |
