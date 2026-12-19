@@ -133,36 +133,81 @@ func gotoRowMarker(selected bool) string {
 // in match and the rest in base. A row the words matched only outside its
 // label, in a folder or a message, is drawn in base.
 func gotoLabel(label, words string, base, match lipgloss.Style) string {
-	if words == "" {
-		return base.Render(label)
-	}
-	res, ok := fuzzy.Find(words, label)
-	if !ok || len(res.Positions) == 0 {
-		return base.Render(label)
+	return gotoLabelParts(label, words, match, []labelPart{{end: len(label), style: base}})
+}
+
+// labelPart is a run of a label drawn in one style: the bytes up to end.
+type labelPart struct {
+	end   int
+	style lipgloss.Style
+}
+
+// gotoLabelParts is gotoLabel for a label whose parts have a style each: the
+// parts in order, each to its end. A matched character is drawn in match
+// whichever part it is in.
+func gotoLabelParts(label, words string, match lipgloss.Style, parts []labelPart) string {
+	matched := make([]bool, len(label))
+	if words != "" {
+		if res, ok := fuzzy.Find(words, label); ok {
+			for _, at := range res.Positions {
+				if at < 0 || at >= len(label) {
+					continue
+				}
+				_, size := utf8.DecodeRuneInString(label[at:])
+				for i := at; i < at+size && i < len(label); i++ {
+					matched[i] = true
+				}
+			}
+		}
 	}
 	var b strings.Builder
 	at := 0
-	for i := 0; i < len(res.Positions); {
-		start := res.Positions[i]
-		if start < at || start >= len(label) {
-			break
+	for _, p := range parts {
+		end := min(p.end, len(label))
+		for at < end {
+			run := at + 1
+			for run < end && matched[run] == matched[at] {
+				run++
+			}
+			if matched[at] {
+				b.WriteString(match.Render(label[at:run]))
+			} else {
+				b.WriteString(p.style.Render(label[at:run]))
+			}
+			at = run
 		}
-		end := start
-		for i < len(res.Positions) && res.Positions[i] == end {
-			_, size := utf8.DecodeRuneInString(label[end:])
-			end += size
-			i++
-		}
-		if start > at {
-			b.WriteString(base.Render(label[at:start]))
-		}
-		b.WriteString(match.Render(label[start:end]))
-		at = end
-	}
-	if at < len(label) {
-		b.WriteString(base.Render(label[at:]))
 	}
 	return b.String()
+}
+
+// gotoLabelStyles is a row's label cut into its parts, so the name of the
+// session and the title of the pane read apart: the session's name in one
+// of the theme's colours, the title of a pane or an agent in another, and
+// what joins them (the harness, the machine, the workspace, the marks
+// between) in base. label is gotoRowLabel(r) made printable.
+func gotoLabelStyles(r gotoRow, label string, base lipgloss.Style, pal overlay.Palette, rowBg color.Color, selected bool) []labelPart {
+	ink := ticketColors(pal)
+	session := overlay.Style(rowBg).Foreground(ink.magenta).Bold(selected)
+	title := overlay.Style(rowBg).Foreground(ink.green).Bold(selected)
+	name, pane := printableTitle(r.sessionLabel), ""
+	if r.kind == gotoPane || r.kind == gotoAgent {
+		pane = printableTitle(r.title)
+	}
+	// The title is the label's end. The session's name is searched for
+	// before it, so a pane titled as its session is still two parts.
+	cut := len(label)
+	if pane != "" && strings.HasSuffix(label, pane) {
+		cut = len(label) - len(pane)
+	}
+	var parts []labelPart
+	if at := strings.Index(label[:cut], name); name != "" && at >= 0 {
+		parts = append(parts, labelPart{at, base}, labelPart{at + len(name), session})
+	}
+	parts = append(parts, labelPart{cut, base})
+	if cut < len(label) {
+		parts = append(parts, labelPart{len(label), title})
+	}
+	return parts
 }
 
 // gotoVisible is how many rows the go-to list shows: as many as match, up to
@@ -189,8 +234,9 @@ func (m *OS) gotoPickerRow(r gotoRow, selected bool, rowBg color.Color, pal over
 	}
 	base := overlay.Style(rowBg).Foreground(labelColor).Bold(selected)
 	match := overlay.Style(rowBg).Foreground(theme.Readable(pal.AccentBright, rowBg)).Bold(true)
+	label := printableTitle(gotoRowLabel(r))
 	left := overlay.Style(rowBg).Foreground(tagColor).Render(tag+strings.Repeat(" ", gotoTagWidth-len(tag))) +
-		gotoLabel(printableTitle(gotoRowLabel(r)), m.gotoPicker.words, base, match)
+		gotoLabelParts(label, m.gotoPicker.words, match, gotoLabelStyles(r, label, base, pal, rowBg, selected))
 	if r.kind == gotoSession && r.space != "" {
 		left += overlay.Style(rowBg).Foreground(pal.FgMute).Render(" [space: " + printableTitle(r.space) + "]")
 	}
