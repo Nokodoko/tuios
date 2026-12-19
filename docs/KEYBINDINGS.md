@@ -600,6 +600,10 @@ as "New task".
 
 `Ctrl+B G` opens the go-to picker. It lists every place you can go in one list: agents, sessions, the workspaces of each session, and panes. The action is `goto_picker`. The command palette has it as "Go to: an agent, session, workspace or pane".
 
+At the screen centre, on a screen wide enough, the picker is 80% of the screen's columns and 90% of its rows: the list at the left, a preview of the place under the cursor at the right in the pane's own colours, and the filter line at the bottom.
+
+With nothing typed, `space` is the picker's leader. `space` `t` lists the tickets of the icarus serve this machine's icarus client uses (`tui.hosts` in `~/.icarus/settings.json`), and `space` `g` lists the places again. The open tickets are listed, the most urgent first, and a filter finds the finished ones too. The preview is the ticket and the last messages of its room. `enter` on a ticket puts the keyboard on the prompt under the preview, `enter` there posts the line to the ticket's room, and `esc` gives the keyboard back to the list. `ctrl+r` reads the tickets again.
+
 Each row starts with its kind, then says where the place is:
 
 ```

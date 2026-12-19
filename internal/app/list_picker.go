@@ -52,6 +52,9 @@ type listPicker struct {
 	// keys reads the picker's own keys before any other. It reports whether
 	// it took the key.
 	keys func(m *OS, key string) (tea.Cmd, bool)
+	// raw is keys for a picker that reads the press itself, for the text
+	// it types: a second line to write in, say. It is asked before keys.
+	raw func(m *OS, key string, msg tea.KeyPressMsg) (tea.Cmd, bool)
 	// accept runs enter, and a click, on the row the cursor is on.
 	accept func(m *OS) tea.Cmd
 	// moved runs after the cursor moved, for a picker that previews the row.
@@ -109,6 +112,11 @@ func (p *listPicker) refilter(m *OS) tea.Cmd {
 // a Latin layout for a key from another layout), and msg is the press as it
 // came, for the text it types. It reports whether the picker took the key.
 func (p *listPicker) key(m *OS, key string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
+	if p.raw != nil {
+		if cmd, ok := p.raw(m, key, msg); ok {
+			return cmd, true
+		}
+	}
 	if p.keys != nil {
 		if cmd, ok := p.keys(m, key); ok {
 			return cmd, true

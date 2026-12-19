@@ -190,6 +190,9 @@ func (m *OS) gotoPreviewLines(width, rows int) []string {
 // read, nil when there is none. Update asks it after every message.
 func (m *OS) GotoPreviewWanted() tea.Cmd {
 	g := &m.gotoPicker
+	if g.source == gotoTickets {
+		return m.gotoTicketsWanted()
+	}
 	if !g.pv.wanted {
 		return nil
 	}

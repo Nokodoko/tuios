@@ -136,6 +136,14 @@ type gotoPickerState struct {
 	sig uint64
 	// pv is the screens the preview read. See goto_preview.go.
 	pv gotoPreviewState
+	// source is what the picker lists, leader says space was pressed and
+	// the key after it picks a source, tk is the tickets while they are
+	// listed, and icarus how tests reach the icarus serve. See
+	// goto_tickets.go.
+	source gotoSource
+	leader bool
+	tk     gotoTicketsState
+	icarus icarusCall
 
 	here   gotoPlace
 	recent []gotoPlace
@@ -164,6 +172,7 @@ func (m *OS) OpenGotoPickerWith(query string) {
 	g.killing = gotoRow{}
 	g.tallest = 0
 	g.pv = gotoPreviewState{}
+	g.source, g.leader, g.tk = gotoPlaces, false, gotoTicketsState{gen: g.tk.gen + 1}
 	g.rows, g.sig = m.gotoRows(), m.sidebarSignature()
 	g.built = false
 }
@@ -175,6 +184,7 @@ func (m *OS) CloseGotoPicker() {
 	g.list.Reset()
 	g.killing = gotoRow{}
 	g.pv = gotoPreviewState{}
+	g.source, g.leader, g.tk = gotoPlaces, false, gotoTicketsState{gen: g.tk.gen + 1}
 	g.rows, g.filtered, g.built = nil, nil, false
 }
 
@@ -186,18 +196,22 @@ func (m *OS) SetGotoPickerQuery(q string) {
 }
 
 // GotoPickerCount is how many rows the query keeps.
-func (m *OS) GotoPickerCount() int { return len(m.gotoFiltered()) }
+func (m *OS) GotoPickerCount() int { return m.gotoCount() }
 
 // GotoPickerMove steps the cursor by delta.
 func (m *OS) GotoPickerMove(delta int) { _ = gotoPicker().move(m, delta) }
 
 // GotoPickerSelect puts the cursor on row idx of the filtered list.
 func (m *OS) GotoPickerSelect(idx int) {
-	m.gotoPicker.list.Select(idx, len(m.gotoFiltered()), m.gotoVisible())
+	m.gotoPicker.list.Select(idx, m.gotoCount(), m.gotoVisible())
 }
 
 // GotoPickerActivate goes to the selected row and closes the picker.
 func (m *OS) GotoPickerActivate() {
+	if m.gotoPicker.source == gotoTickets {
+		m.gotoTicketAccept()
+		return
+	}
 	rows := m.gotoFiltered()
 	g := &m.gotoPicker
 	if g.list.Cursor < 0 || g.list.Cursor >= len(rows) {
@@ -246,8 +260,9 @@ func gotoPicker() *listPicker {
 	return &listPicker{
 		kind:    "goto",
 		state:   func(m *OS) *listnav.State { return &m.gotoPicker.list },
-		count:   func(m *OS) int { return len(m.gotoFiltered()) },
+		count:   (*OS).gotoCount,
 		visible: (*OS).gotoVisible,
+		raw:     (*OS).gotoRawKey,
 		keys:    gotoPickerKeys,
 		accept: func(m *OS) tea.Cmd {
 			m.GotoPickerActivate()

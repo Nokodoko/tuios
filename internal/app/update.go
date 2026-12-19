@@ -2796,6 +2796,10 @@ func (m *OS) handleMsg(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		m.applyGotoPreview(msg)
 		return m, nil
 
+	case GotoTicketsMsg, GotoTicketRoomMsg, GotoTicketSentMsg:
+		m.applyGotoTicketMsg(msg)
+		return m, nil
+
 	case NavigatorLoadedMsg:
 		m.ApplyNavigatorLoaded(msg)
 		return m, nil

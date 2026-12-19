@@ -30,6 +30,9 @@ const (
 // renderGotoPicker renders the go-to picker on the shared list overlay.
 func (m *OS) renderGotoPicker() (string, overlay.Geometry, []overlayRowHit) {
 	g := &m.gotoPicker
+	if g.source == gotoTickets {
+		return m.renderGotoTickets()
+	}
 	rows := m.gotoFiltered()
 	visible := m.gotoVisible()
 	g.tallest = visible
@@ -62,6 +65,7 @@ func (m *OS) renderGotoPicker() (string, overlay.Geometry, []overlayRowHit) {
 			{Key: "@ # !", Label: "filter"},
 			{Key: "ctrl+r", Label: "rename"},
 			{Key: "ctrl+d", Label: "delete"},
+			{Key: "space t", Label: "tickets"},
 			{Key: "esc", Label: "close"},
 		},
 		DetailFor: func(width int) []string {
@@ -85,7 +89,7 @@ func (m *OS) gotoSearchLine(width int) string {
 	g := &m.gotoPicker
 	pal := m.overlayUI()
 	bg := pal.Surface
-	count := overlay.Style(bg).Foreground(pal.FgMute).Render(strconv.Itoa(len(m.gotoFiltered())) + "/" + strconv.Itoa(len(g.rows)))
+	count := overlay.Style(bg).Foreground(pal.FgMute).Render(strconv.Itoa(m.gotoCount()) + "/" + strconv.Itoa(m.gotoTotal()))
 	room := width - lipgloss.Width(count) - 1
 	if room < lipgloss.Width(overlay.Sigil())+2 {
 		// The shared line draws its sigil and a caret whatever the room.
@@ -94,7 +98,12 @@ func (m *OS) gotoSearchLine(width int) string {
 	line := gotoPicker().searchLine(m, room)
 	if g.list.Query.String() == "" {
 		sigil := overlay.Style(bg).Foreground(theme.Readable(pal.AccentBright, bg)).Bold(true).Render(overlay.Sigil())
-		hint := overlay.Truncate(gotoPlaceholder, room-lipgloss.Width(overlay.Sigil()))
+		words := gotoPlaceholder
+		if g.leader {
+			// Space was pressed: the line says what the next key picks.
+			words = "t tickets   g go to"
+		}
+		hint := overlay.Truncate(words, room-lipgloss.Width(overlay.Sigil()))
 		first, size := utf8.DecodeRuneInString(hint)
 		line = sigil
 		if size > 0 {
@@ -160,7 +169,7 @@ func (m *OS) gotoVisible() int {
 	if _, preview := m.gotoLayout(); preview > 0 {
 		return m.listSplitRows()
 	}
-	n := max(len(m.gotoFiltered()), m.gotoPicker.tallest, gotoMinRows)
+	n := max(m.gotoCount(), m.gotoPicker.tallest, gotoMinRows)
 	return min(n, listOverlayRows)
 }
 
