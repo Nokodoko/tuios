@@ -144,9 +144,18 @@ func scrimBehind(id string) bool {
 }
 
 // scrimsBehind is scrimBehind on this client: go-to opened as a drop-down
-// hangs off the corner like a menu and leaves the screen as it is.
+// hangs off the corner like a menu and leaves the screen as it is, and so
+// does a panel drawn as glass. The glass dims what is under it and nothing
+// else, which is what shows where the pane of glass is: with the whole
+// screen dimmed first, the panel is one dark area on another.
 func (m *OS) scrimsBehind(id string) bool {
-	return scrimBehind(id) && !(id == gotoLayerID && m.gotoDropsDown())
+	if !scrimBehind(id) || id == gotoLayerID && m.gotoDropsDown() {
+		return false
+	}
+	if _, glass := m.acrylicOpacity(); glass && acrylicLayer(id) {
+		return false
+	}
+	return true
 }
 
 // applyScrim darkens every cell on the canvas by dim percent. It runs once

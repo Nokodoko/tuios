@@ -2473,7 +2473,7 @@ name alone. Some of them:
 | `dim_multifocus` | `true`, `false` | Dim the panes in the multifocus set like other panes you are not in (default `false`) |
 | `modal_dim` | `0` to `90` | Percent the screen behind a modal panel is dimmed (default `30`, `0` is off). On a light ground the screen fades toward its own background instead of darkening |
 | `popup_dim` | `0` to `90` | Percent the screen behind a focused plain popup is dimmed (default `0`, off). `popup --dim` overrides it |
-| `overlay_opacity` | `40` to `100` | Percent the which-key popup and go-to cover what is behind them (default `100`, opaque). Below `100` they are clear glass: their ground is the terminal background mixed with the screen behind, with no tint of the panel, and blank cells show the text behind faintly. Off at 16 colours |
+| `overlay_opacity` | `40` to `100` | Percent the which-key popup, go-to and the launcher cover what is behind them (default `100`, opaque). Below `100` they are clear glass: their ground is the terminal background mixed with the screen behind, with no tint of the panel, blank cells show the text behind faintly, and the rest of the screen is not dimmed, so the panel is the one darker pane. Off at 16 colours |
 | `goto_position` | `center`, `top-left` | Where go-to opens: at the screen centre (default), or as a drop-down in the top left beside the sidebar, with no dimming behind it. At the centre, on a screen wide enough, the list is at the left, the screen of the place under the cursor is previewed at the right, and the filter line is at the bottom |
 | `animations_enabled` | `true`, `false` | Deprecated on/off switch: `false` sets `motion` to `none`, `true` to `full` |
 | `hide_window_buttons` | `true`, `false` | Hide window buttons |

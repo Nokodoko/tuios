@@ -39,3 +39,25 @@ func TestAcrylicGlassIsClear(t *testing.T) {
 		t.Errorf("a cell on another ground = %v, want its own mix %v", line[8].Style.Bg, other)
 	}
 }
+
+// TestGlassPanelsLeaveTheScreenUndimmed: a panel drawn as glass dims what is
+// under it and the screen around it is left as it is, so the pane of glass
+// can be seen. The same panel drawn opaque, and a panel that is never
+// glass, keep the scrim behind them.
+func TestGlassPanelsLeaveTheScreenUndimmed(t *testing.T) {
+	truecolor(t)
+	m := &OS{Settings: config.Global}
+	m.Settings.OverlayOpacity = 65
+	for _, id := range []string{gotoLayerID, launcherLayerID} {
+		if m.scrimsBehind(id) {
+			t.Errorf("the screen is dimmed behind %s drawn as glass", id)
+		}
+	}
+	if !m.scrimsBehind("palette") {
+		t.Error("the palette, which is not glass, lost its scrim")
+	}
+	m.Settings.OverlayOpacity = config.OverlayOpacityMax
+	if !m.scrimsBehind(gotoLayerID) {
+		t.Error("go-to drawn opaque lost its scrim")
+	}
+}
