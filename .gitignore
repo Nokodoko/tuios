@@ -45,3 +45,10 @@ zz_*_test.go
 
 # Frames of an e2e run under TUIOS_E2E_FRAMES, one folder per test.
 /e2e/tui/**/Test*/
+
+# icarus init: runtime memory artefacts (.icarus/memory/tasks.md and the other documents stay tracked)
+.icarus/memory/events.md
+.icarus/memory/logs.md
+.icarus/memory/loops.json
+.icarus/memory/*.1
+.icarus/memory/*.lock
