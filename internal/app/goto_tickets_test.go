@@ -29,6 +29,8 @@ func (c *icarusCalls) call(method, path string, body any) ([]byte, error) {
 	switch {
 	case method == "GET" && path == "/tickets":
 		return []byte(ticketsJSON), nil
+	case method == "GET" && feedReplies[path] != nil:
+		return feedReplies[path](), nil
 	case method == "GET":
 		return []byte(`{"messages":[{"from":"system","text":"filed by user"},{"from":"lead","text":"on it"}]}`), nil
 	}
@@ -67,7 +69,11 @@ func runTicketCmd(m *OS, cmd tea.Cmd) {
 	for range 8 {
 		if cmd != nil {
 			if msg := cmd(); msg != nil {
-				m.applyGotoTicketMsg(msg)
+				if feed, ok := msg.(GotoFeedMsg); ok {
+					m.applyGotoFeed(feed)
+				} else {
+					m.applyGotoTicketMsg(msg)
+				}
 			}
 		}
 		if !m.gotoPicker.open {
@@ -85,7 +91,7 @@ func TestGotoLeaderListsTheTicketsAndThePromptPostsToTheRoom(t *testing.T) {
 	calls := &icarusCalls{}
 	m.SetIcarusCaller(calls.call)
 	m.OpenGotoPicker()
-	if content, _, _ := m.renderGotoPicker(); !strings.Contains(ansiEscape.ReplaceAllString(content, ""), "space t tickets") {
+	if content, _, _ := m.renderGotoPicker(); !strings.Contains(ansiEscape.ReplaceAllString(content, ""), "space t e m c g") {
 		t.Error("go-to does not say how to reach the tickets")
 	}
 

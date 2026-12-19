@@ -31,6 +31,9 @@ func (m *OS) renderGotoPicker() (string, overlay.Geometry, []overlayRowHit) {
 	if g.source == gotoTickets {
 		return m.renderGotoTickets()
 	}
+	if m.gotoFeedOpen() {
+		return m.renderGotoFeed()
+	}
 	rows := m.gotoFiltered()
 	visible := m.gotoVisible()
 	g.tallest = visible
@@ -64,7 +67,7 @@ func (m *OS) renderGotoPicker() (string, overlay.Geometry, []overlayRowHit) {
 			{Key: "@ # !", Label: "filter"},
 			{Key: "ctrl+r", Label: "rename"},
 			{Key: "ctrl+d", Label: "delete"},
-			{Key: "space t", Label: "tickets"},
+			{Key: gumLeaderKeys, Label: gumLeaderWords},
 			{Key: "esc", Label: "close"},
 		},
 		DetailFor: func(width int) []string {
@@ -100,9 +103,11 @@ func (m *OS) gotoSearchLine(width int) string {
 		switch {
 		case g.leader:
 			// Space was pressed: the line says what the next key picks.
-			words = "t tickets   g go to"
+			words = gumLeaderPrompt
 		case g.source == gotoTickets:
 			words = gumTicketsPlaceholder
+		case m.gotoFeedOpen():
+			words = feedSpecs[g.source].placeholder
 		}
 		hint := overlay.Truncate(words, room-len(gumPrompt))
 		first, size := utf8.DecodeRuneInString(hint)

@@ -2800,6 +2800,10 @@ func (m *OS) handleMsg(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		m.applyGotoTicketMsg(msg)
 		return m, nil
 
+	case GotoFeedMsg:
+		m.applyGotoFeed(msg)
+		return m, nil
+
 	case NavigatorLoadedMsg:
 		m.ApplyNavigatorLoaded(msg)
 		return m, nil

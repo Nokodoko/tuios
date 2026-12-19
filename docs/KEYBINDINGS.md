@@ -606,6 +606,14 @@ The picker is drawn as the `ics` shell picker is with gum: an italic title in cy
 
 With nothing typed, `space` is the picker's leader. `space` `t` lists the tickets of the icarus serve this machine's icarus client uses (`tui.hosts` in `~/.icarus/settings.json`), and `space` `g` lists the places again. The open tickets are listed, the most urgent first, and a filter finds the finished ones too. The preview is the ticket and the last messages of its room. `enter` on a ticket puts the keyboard on the prompt under the preview, `enter` there posts the line to the ticket's room, and `esc` gives the keyboard back to the list. `ctrl+r` reads the tickets again.
 
+The same leader lists what the icarus web UI shows in its calendar column, read from the same serve. They are for looking: `enter` does nothing on a row, and `ctrl+r` reads the list again.
+
+| Keys | Lists | Preview |
+|---|---|---|
+| `space` `e` | The events, the next first. The ones before today are left out until a filter asks | The event, when it is, its calendar, and what else is on that day |
+| `space` `m` | The mail of the combined inbox, newest first. What the serve triaged as junk is left out until a filter asks | The envelope: sender, account, date, whether it is read, and the triage |
+| `space` `c` | The days from today, six weeks of them, each with its first event | The month with the day marked, what is on that day, and the open todos |
+
 Each row starts with its kind, then says where the place is:
 
 ```

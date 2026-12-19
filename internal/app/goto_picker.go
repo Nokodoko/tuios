@@ -143,6 +143,7 @@ type gotoPickerState struct {
 	source gotoSource
 	leader bool
 	tk     gotoTicketsState
+	feed   gotoFeedState
 	icarus icarusCall
 
 	here   gotoPlace
@@ -173,6 +174,7 @@ func (m *OS) OpenGotoPickerWith(query string) {
 	g.tallest = 0
 	g.pv = gotoPreviewState{}
 	g.source, g.leader, g.tk = gotoPlaces, false, gotoTicketsState{gen: g.tk.gen + 1}
+	g.feed = gotoFeedState{gen: g.feed.gen + 1}
 	g.rows, g.sig = m.gotoRows(), m.sidebarSignature()
 	g.built = false
 }
@@ -185,6 +187,7 @@ func (m *OS) CloseGotoPicker() {
 	g.killing = gotoRow{}
 	g.pv = gotoPreviewState{}
 	g.source, g.leader, g.tk = gotoPlaces, false, gotoTicketsState{gen: g.tk.gen + 1}
+	g.feed = gotoFeedState{gen: g.feed.gen + 1}
 	g.rows, g.filtered, g.built = nil, nil, false
 }
 
@@ -210,6 +213,10 @@ func (m *OS) GotoPickerSelect(idx int) {
 func (m *OS) GotoPickerActivate() {
 	if m.gotoPicker.source == gotoTickets {
 		m.gotoTicketAccept()
+		return
+	}
+	if m.gotoFeedOpen() {
+		// A feed is read to look at: enter does nothing on a row.
 		return
 	}
 	rows := m.gotoFiltered()

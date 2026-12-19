@@ -28,7 +28,8 @@ import (
 
 // The picker's tickets: the icarus ticket queue as a second source of the
 // picker go-to opens. Space is the picker's leader while nothing is typed:
-// space t lists the tickets and space g the places again.
+// space t lists the tickets and space g the places again. The other keys
+// after it list the feeds (goto_feeds.go).
 //
 // The list is the tickets of the icarus serve this machine's icarus client
 // uses (tui.hosts in ~/.icarus/settings.json), read with GET /tickets. The
@@ -239,6 +240,8 @@ func (m *OS) gotoSwitch(source gotoSource) {
 	g.list.Reset()
 	g.killing = gotoRow{}
 	g.tk = gotoTicketsState{gen: g.tk.gen + 1, wantList: source == gotoTickets}
+	_, feed := feedSpecs[source]
+	g.feed = gotoFeedState{gen: g.feed.gen + 1, wantList: feed}
 }
 
 // GotoTicketsOpen reports whether the picker is up and lists the tickets.
@@ -249,15 +252,21 @@ func (m *OS) GotoTicketsOpen() bool {
 // gotoCount is how many rows the query keeps of what the picker lists, and
 // gotoTotal how many there are.
 func (m *OS) gotoCount() int {
-	if m.gotoPicker.source == gotoTickets {
+	switch {
+	case m.gotoPicker.source == gotoTickets:
 		return len(m.gotoTicketRows())
+	case m.gotoFeedOpen():
+		return len(m.gotoFeedRows())
 	}
 	return len(m.gotoFiltered())
 }
 
 func (m *OS) gotoTotal() int {
-	if m.gotoPicker.source == gotoTickets {
+	switch {
+	case m.gotoPicker.source == gotoTickets:
 		return len(m.gotoPicker.tk.items)
+	case m.gotoFeedOpen():
+		return len(m.gotoPicker.feed.items)
 	}
 	return len(m.gotoPicker.rows)
 }
@@ -286,6 +295,12 @@ func (m *OS) gotoRawKey(key string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		switch key {
 		case "t":
 			m.gotoSwitch(gotoTickets)
+		case "e":
+			m.gotoSwitch(gotoEvents)
+		case "m":
+			m.gotoSwitch(gotoMail)
+		case "c":
+			m.gotoSwitch(gotoCalendar)
 		case "g":
 			m.gotoSwitch(gotoPlaces)
 		}
@@ -294,6 +309,18 @@ func (m *OS) gotoRawKey(key string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	if (key == "space" || key == " ") && g.list.Query.String() == "" && g.killing.node.ID == "" {
 		g.leader = true
 		return nil, true
+	}
+	if m.gotoFeedOpen() {
+		// A feed is read to look at: its keys are the refresh, and the
+		// places' row keys do nothing on it.
+		switch key {
+		case "ctrl+r":
+			g.feed.wantList, g.feed.loaded = true, false
+			return nil, true
+		case "ctrl+d":
+			return nil, true
+		}
+		return nil, false
 	}
 	if g.source != gotoTickets {
 		return nil, false
@@ -586,7 +613,7 @@ func (m *OS) renderGotoTickets() (string, overlay.Geometry, []overlayRowHit) {
 		Hints: []overlay.Hint{
 			{Key: overlay.EnterGlyph, Label: "ask"},
 			{Key: "ctrl+r", Label: "refresh"},
-			{Key: "space g", Label: "go to"},
+			{Key: gumLeaderKeys, Label: gumLeaderWords},
 			{Key: "esc", Label: "close"},
 		},
 		RenderRow: func(i int, selected bool, rowBg color.Color, pal overlay.Palette, width int) string {

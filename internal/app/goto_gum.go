@@ -30,6 +30,11 @@ const (
 	// The filter line before anything is typed, by what the picker lists.
 	gumPlacesPlaceholder  = "Search sessions..."
 	gumTicketsPlaceholder = "Search tickets..."
+	// The picker's leader and what the key after it lists, as a hint and as
+	// the filter line says it once space is pressed.
+	gumLeaderKeys   = "space t e m c g"
+	gumLeaderWords  = "tickets events mail calendar go to"
+	gumLeaderPrompt = "t tickets   e events   m mail   c calendar   g go to"
 )
 
 // gumFramed says the picker draws the look's thin frame. Without it the

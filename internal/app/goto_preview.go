@@ -91,11 +91,11 @@ func (m *OS) listSplit(alone int) (width, preview int) {
 	if w < listSplitMin {
 		return alone, 0
 	}
-	// The preview's width by the screen's, as telescope gives it.
+	// The preview's width by the picker's, as telescope gives it.
 	switch {
-	case rw < 150:
-		preview = rw * 40 / 100
-	case rw < 200:
+	case w < 150:
+		preview = w * 40 / 100
+	case w < 200:
 		preview = 80
 	default:
 		preview = 120
@@ -192,6 +192,9 @@ func (m *OS) GotoPreviewWanted() tea.Cmd {
 	g := &m.gotoPicker
 	if g.source == gotoTickets {
 		return m.gotoTicketsWanted()
+	}
+	if m.gotoFeedOpen() {
+		return m.gotoFeedWanted()
 	}
 	if !g.pv.wanted {
 		return nil
