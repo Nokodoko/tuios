@@ -595,25 +595,20 @@ func (m *OS) renderGotoTickets() (string, overlay.Geometry, []overlayRowHit) {
 	})
 }
 
-// ticketRow draws one ticket: its key, its title, and at the right how
-// urgent it is, after its state when it is not new.
+// ticketRow draws one ticket: its key in its kind's colour, its title, and
+// at the right how urgent it is, after its state when it is not new, each in
+// the colour of what it says.
 func ticketRow(t icarusTicket, selected bool, rowBg color.Color, pal overlay.Palette, width int) string {
 	titleColor := pal.FgDim
 	if selected {
 		titleColor = pal.Fg
 	}
+	ink := ticketColors(pal)
 	key := overlay.Truncate(ticketPlain(t.Key), ticketKeyWidth-1)
-	left := overlay.Style(rowBg).Foreground(pal.FgMute).Render(key+strings.Repeat(" ", max(ticketKeyWidth-lipgloss.Width(key), 1))) +
+	left := overlay.Style(rowBg).Foreground(ink.kind(t.Kind)).Render(key+strings.Repeat(" ", max(ticketKeyWidth-lipgloss.Width(key), 1))) +
 		overlay.Style(rowBg).Foreground(titleColor).Bold(selected).Render(ticketPlain(t.Title))
-	stateColor := pal.FgMute
-	if t.Status == "blocked" {
-		stateColor = pal.Warning
-	}
-	urgentColor := pal.FgMute
-	if t.Priority == "critical" || t.Priority == "high" {
-		urgentColor = pal.Warning
-	}
-	right := overlay.Style(rowBg).Foreground(urgentColor).Render(ticketPlain(t.Priority))
+	stateColor := ink.status(t.Status)
+	right := overlay.Style(rowBg).Foreground(ink.priority(t.Priority)).Bold(t.Priority == "critical").Render(ticketPlain(t.Priority))
 	// A new ticket is the usual row, so only the other states are named:
 	// the title keeps the room.
 	if t.Status != "new" {
@@ -639,41 +634,69 @@ func (m *OS) gotoTicketPreview(width, rows int) []string {
 	put := func(s string, c color.Color, bold bool) string {
 		return pad + overlay.Style(bg).Foreground(c).Bold(bold).Render(ansi.Truncate(s, room, ""))
 	}
+	ink := ticketColors(pal)
+	span := func(s string, c color.Color, bold bool) string {
+		return overlay.Style(bg).Foreground(c).Bold(bold).Render(s)
+	}
+	// joined is a line of coloured facts with a quiet dot between them.
+	joined := func(parts []string) string {
+		return pad + ansi.Truncate(strings.Join(parts, span(" · ", ink.quiet, false)), room, "")
+	}
 	var body []string
-	wrap := func(label, s string, c color.Color) {
+	// section is a part of the ticket under its heading, both in the
+	// part's own colour c. The description has no heading and keeps the text
+	// colour, with the words that name something picked out.
+	section := func(label, s string, c color.Color) {
 		if strings.TrimSpace(s) == "" {
 			return
 		}
 		body = append(body, "")
 		if label != "" {
-			body = append(body, put(label, pal.FgMute, false))
+			body = append(body, put(label, c, true))
 		}
 		for para := range strings.SplitSeq(s, "\n") {
 			for _, l := range wrapPlain(ticketPlain(para), room) {
-				body = append(body, put(l, c, false))
+				body = append(body, pad+ink.line(l, c, bg))
 			}
 		}
 	}
-	facts := []string{ticketPlain(t.Key), ticketPlain(t.Kind), ticketPlain(t.Status), ticketPlain(t.Priority)}
-	body = append(body, put(strings.Join(slices.DeleteFunc(facts, func(s string) bool { return s == "" }), " · "), pal.FgMute, false))
+	var facts []string
+	for _, f := range []struct {
+		s    string
+		c    color.Color
+		bold bool
+	}{
+		{t.Key, ink.cyan, true}, {t.Kind, ink.kind(t.Kind), false},
+		{t.Status, ink.status(t.Status), false}, {t.Priority, ink.priority(t.Priority), t.Priority == "critical"},
+	} {
+		if s := ticketPlain(f.s); s != "" {
+			facts = append(facts, span(s, f.c, f.bold))
+		}
+	}
+	body = append(body, joined(facts))
 	for _, l := range wrapPlain(ticketPlain(t.Title), room) {
 		body = append(body, put(l, pal.Fg, true))
 	}
-	where := []string{}
-	for label, v := range map[string]string{"project": t.Project, "track": t.Track, "assigned": t.AssignedTo, "claimed": t.ClaimedBy} {
-		if v != "" {
-			where = append(where, label+" "+ticketPlain(v))
+	var where []string
+	for _, f := range []struct {
+		label, v string
+		c        color.Color
+	}{
+		{"project", t.Project, ink.blue}, {"track", t.Track, ink.magenta},
+		{"assigned", t.AssignedTo, ink.green}, {"claimed", t.ClaimedBy, ink.cyan},
+	} {
+		if v := ticketPlain(f.v); v != "" {
+			where = append(where, span(f.label+" ", ink.quiet, false)+span(v, f.c, false))
 		}
 	}
-	slices.Sort(where)
 	if len(where) > 0 {
-		body = append(body, put(strings.Join(where, " · "), pal.FgMute, false))
+		body = append(body, joined(where))
 	}
-	wrap("", t.Description, pal.FgDim)
-	wrap("Done when", t.DoneWhen, pal.FgDim)
-	wrap("What you see", t.UserImpact, pal.FgDim)
-	wrap("Summary", t.Summary, pal.FgDim)
-	wrap("Result", t.Result, pal.FgDim)
+	section("", t.Description, pal.FgDim)
+	section("Done when", t.DoneWhen, ink.green)
+	section("What you see", t.UserImpact, ink.blue)
+	section("Summary", t.Summary, ink.magenta)
+	section("Result", t.Result, ink.yellow)
 
 	var talk []string
 	switch r, ok := tk.rooms[t.ID]; {
@@ -682,9 +705,15 @@ func (m *OS) gotoTicketPreview(width, rows int) []string {
 	case r.err != "":
 		talk = append(talk, put("The room could not be read: "+r.err, pal.FgMute, false))
 	default:
+		// Each message opens with who said it, in the speaker's colour.
 		for _, l := range r.lines {
-			for _, w := range wrapPlain(l, room) {
-				talk = append(talk, put(w, pal.FgDim, false))
+			who, _, said := strings.Cut(l, ": ")
+			for i, w := range wrapPlain(l, room) {
+				if i == 0 && said && strings.HasPrefix(w, who+":") {
+					talk = append(talk, pad+span(who+":", ink.speaker(who), true)+ink.line(w[len(who)+1:], pal.FgDim, bg))
+					continue
+				}
+				talk = append(talk, pad+ink.line(w, pal.FgDim, bg))
 			}
 		}
 	}
