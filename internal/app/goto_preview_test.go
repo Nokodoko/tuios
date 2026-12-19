@@ -86,6 +86,13 @@ func TestGotoSplitsIntoListPreviewAndPromptBelow(t *testing.T) {
 	if shot < 0 || lipgloss.Width(lines[shot][:strings.Index(lines[shot], "red prompt $")]) < bar {
 		t.Errorf("the pane's screen is not in the preview:\n%s", strings.Join(lines, "\n"))
 	}
+	if asked[0]["styled"] != true {
+		t.Errorf("the capture was not asked for styled: %v", asked[0])
+	}
+	raw := strings.Split(content, "\n")[shot]
+	if red := strings.Index(raw, "red"); red < 0 || !strings.Contains(raw[:red], "31m") && !strings.Contains(raw[:red], "38;") {
+		t.Errorf("the pane's red is not in the preview: %q", raw)
+	}
 	if m.GotoPreviewWanted() != nil {
 		t.Error("a screen already read was asked for again")
 	}

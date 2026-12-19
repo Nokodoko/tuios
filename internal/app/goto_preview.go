@@ -1,7 +1,6 @@
 package app
 
 import (
-	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -18,7 +17,8 @@ import (
 // agent or a pane is that pane, of a workspace its focused pane or its first,
 // and of a session the same of the session.
 //
-// A pane's screen is read from the daemon with capture-pane, after a frame
+// A pane's last lines are read from the daemon with a styled capture-pane and
+// shown in the pane's own colours, after a frame
 // showed the pane with nothing read and never in one (gotoPreviewState.want),
 // once for each pane while the picker is open. Nothing runs on a timer: the
 // picker opened again reads again.
@@ -39,6 +39,8 @@ const (
 	listSplitListMin = 40
 	// listSplitMinRows is the fewest rows the list and the preview ask for.
 	listSplitMinRows = 10
+	// gotoPreviewKeep is the most of a pane's last lines the preview reads.
+	gotoPreviewKeep = 200
 	// gotoPreviewTimeout bounds the capture-pane call.
 	gotoPreviewTimeout = 5 * time.Second
 )
@@ -155,7 +157,6 @@ func (m *OS) gotoPreviewLines(width, rows int) []string {
 		return overlay.Style(bg).Render(" ") + st(ansi.Truncate(s, room, ""))
 	}
 	mute := func(s string) string { return overlay.Style(bg).Foreground(pal.FgMute).Italic(true).Render(s) }
-	dim := func(s string) string { return overlay.Style(bg).Foreground(pal.FgDim).Render(s) }
 	head := func(s string) string { return overlay.Style(bg).Foreground(pal.Fg).Bold(true).Render(s) }
 
 	pane, title, why := gotoPreviewPane(list[g.list.Cursor])
@@ -180,7 +181,7 @@ func (m *OS) gotoPreviewLines(width, rows int) []string {
 		body = body[len(body)-max(keep, 0):]
 	}
 	for _, l := range body {
-		out = append(out, line(l, dim))
+		out = append(out, overlay.Style(bg).Render(" ")+navScreenLine(l, room))
 	}
 	return out
 }
@@ -202,7 +203,11 @@ func (m *OS) GotoPreviewWanted() tea.Cmd {
 	}
 	g.pv.shots[pane] = gotoShot{loading: true}
 	call := m.inboxCaller()
-	params := map[string]any{"session": pane.session, "window": pane.window, "trim": true}
+	params := map[string]any{
+		"session": pane.session, "window": pane.window,
+		"source": "recent", "lines": gotoPreviewKeep, "styled": true,
+	}
+	ink := navThemeInk()
 	return func() tea.Msg {
 		msg := GotoPreviewMsg{Session: pane.session, Window: pane.window}
 		raw, err := call("capture-pane", params, gotoPreviewTimeout)
@@ -217,23 +222,14 @@ func (m *OS) GotoPreviewWanted() tea.Cmd {
 			msg.Err = err
 			return msg
 		}
-		msg.Lines = gotoScreenLines(res.Content)
+		// The capture is parsed into cells and drawn again from them, as
+		// the navigator's is (navParser): its colours reach the preview and
+		// nothing else of it does.
+		parser := newNavParser(ink)
+		defer parser.Close()
+		_, msg.Lines = parser.parse(res.Content, gotoPreviewKeep)
 		return msg
 	}
-}
-
-// gotoScreenLines is a captured screen as the lines the preview draws: no
-// escape sequences, no control characters, no blanks at a line's end and no
-// blank lines at the screen's.
-func gotoScreenLines(content string) []string {
-	lines := strings.Split(ansi.Strip(content), "\n")
-	for i, l := range lines {
-		lines[i] = strings.TrimRight(printableRunes(strings.ReplaceAll(l, "\t", "    ")), " ")
-	}
-	for len(lines) > 0 && lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
-	}
-	return lines
 }
 
 // applyGotoPreview keeps a pane's screen for the picker that asked for it. A

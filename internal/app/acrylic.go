@@ -18,9 +18,10 @@ import (
 // overlay is drawn carries each of its backgrounds toward the one that was
 // there. A cell the overlay left blank also takes the glyph that was there, in
 // an ink mixed the same way, which is what makes the panel read as glass and
-// not as a flat panel of a slightly different colour. Only a blank cell with
-// blanks around it does: a glyph from behind in the space between two of the
-// overlay's own words reads as part of them.
+// not as a flat panel of a slightly different colour. The glass is clear:
+// the panel's own ground is not mixed in, the terminal's background is. Only
+// a blank cell with blanks around it takes a glyph: one from behind in the
+// space between two of the overlay's own words reads as part of them.
 //
 // appearance.overlay_opacity is how much the overlay covers. At 100, the
 // default, the pass does not run and the frame is the one it always was.
@@ -116,6 +117,13 @@ func (m *OS) acrylicBlend(canvas *frameCanvas, bounds image.Rectangle) {
 		a.mixesOpacity, a.mixesTheme = m.Settings.OverlayOpacity, gen
 	}
 	groundFg, groundBg, pal := m.acrylicGround()
+	// The glass is clear: a cell on the panel's own ground is carried
+	// toward the terminal's background and not toward the panel's, so the
+	// panel has no tint of its own and what is behind it is only dimmed. A
+	// cursor row, a rule and a button keep their grounds. With no
+	// background known for the terminal, the panel keeps its tint.
+	panel := m.overlayUI().Surface
+	glass := !isNilColor(groundBg) && !isNilColor(panel)
 	w := r.Dx()
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		line := canvas.Lines[y]
@@ -134,6 +142,9 @@ func (m *OS) acrylicBlend(canvas *frameCanvas, bounds image.Rectangle) {
 			}
 			under := &a.under[(y-r.Min.Y)*w+(x-r.Min.X)]
 			surface := over.Style.Bg
+			if glass && sameColor(surface, panel) {
+				surface = groundBg
+			}
 			underFg, underBg := hostInk(under.Style.Fg, groundFg, pal), hostInk(under.Style.Bg, groundBg, pal)
 			if under.Style.Attrs&uv.AttrReverse != 0 {
 				underFg, underBg = underBg, underFg
