@@ -301,6 +301,10 @@ func (m *OS) gotoRawKey(key string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			m.gotoSwitch(gotoMail)
 		case "c":
 			m.gotoSwitch(gotoCalendar)
+		case "l":
+			// The launcher is an overlay of its own, in the same look.
+			m.CloseGotoPicker()
+			return m.OpenLauncher(), true
 		case "g":
 			m.gotoSwitch(gotoPlaces)
 		}

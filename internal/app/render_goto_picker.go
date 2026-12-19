@@ -181,14 +181,14 @@ func gotoLabelParts(label, words string, match lipgloss.Style, parts []labelPart
 }
 
 // gotoLabelStyles is a row's label cut into its parts, so the name of the
-// session and the title of the pane read apart: the session's name in one
-// of the theme's colours, the title of a pane or an agent in another, and
-// what joins them (the harness, the machine, the workspace, the marks
-// between) in base. label is gotoRowLabel(r) made printable.
+// session, the workspace and the title of the pane read apart: each in one
+// of the theme's colours, and what joins them (the harness, the machine,
+// the marks between) in base. label is gotoRowLabel(r) made printable.
 func gotoLabelStyles(r gotoRow, label string, base lipgloss.Style, pal overlay.Palette, rowBg color.Color, selected bool) []labelPart {
 	ink := ticketColors(pal)
 	session := overlay.Style(rowBg).Foreground(ink.magenta).Bold(selected)
 	title := overlay.Style(rowBg).Foreground(ink.green).Bold(selected)
+	workspace := overlay.Style(rowBg).Foreground(ink.blue).Bold(selected)
 	name, pane := printableTitle(r.sessionLabel), ""
 	if r.kind == gotoPane || r.kind == gotoAgent {
 		pane = printableTitle(r.title)
@@ -200,8 +200,24 @@ func gotoLabelStyles(r gotoRow, label string, base lipgloss.Style, pal overlay.P
 		cut = len(label) - len(pane)
 	}
 	var parts []labelPart
+	from := 0
 	if at := strings.Index(label[:cut], name); name != "" && at >= 0 {
-		parts = append(parts, labelPart{at, base}, labelPart{at + len(name), session})
+		from = at + len(name)
+		parts = append(parts, labelPart{at, base}, labelPart{from, session})
+	}
+	// The workspace follows the session's name after a mark: its number and
+	// name on a workspace's own row, its label on a pane's.
+	ws := ""
+	switch r.kind {
+	case gotoWorkspace:
+		ws = printableTitle(gotoWsWords(r))
+	case gotoPane, gotoAgent:
+		ws = printableTitle(r.wsLabel)
+	}
+	const mark = " › "
+	if at := strings.Index(label[from:cut], mark+ws); ws != "" && at >= 0 {
+		start := from + at + len(mark)
+		parts = append(parts, labelPart{start, base}, labelPart{start + len(ws), workspace})
 	}
 	parts = append(parts, labelPart{cut, base})
 	if cut < len(label) {

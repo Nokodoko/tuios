@@ -91,7 +91,7 @@ func TestGotoLeaderListsTheTicketsAndThePromptPostsToTheRoom(t *testing.T) {
 	calls := &icarusCalls{}
 	m.SetIcarusCaller(calls.call)
 	m.OpenGotoPicker()
-	if content, _, _ := m.renderGotoPicker(); !strings.Contains(ansiEscape.ReplaceAllString(content, ""), "space t e m c g") {
+	if content, _, _ := m.renderGotoPicker(); !strings.Contains(ansiEscape.ReplaceAllString(content, ""), "space t e m c l g") {
 		t.Error("go-to does not say how to reach the tickets")
 	}
 

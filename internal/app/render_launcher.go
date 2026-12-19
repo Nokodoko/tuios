@@ -10,6 +10,7 @@ import (
 	"github.com/Gaurav-Gosain/tuios/internal/overlay"
 	"github.com/Gaurav-Gosain/tuios/internal/theme"
 	"github.com/Gaurav-Gosain/tuios/pkg/applist"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // Launcher layout constants. These are the preferred sizes; a narrower or
@@ -41,11 +42,93 @@ var launcherHints = []overlay.Hint{
 // count. The keyboard navigation uses the same numbers as the renderer so the
 // selection cannot scroll out of the rows actually drawn.
 func (m *OS) launcherLayout() (width, rows int, hints []overlay.Hint) {
-	width = m.panelWidth(launcherInnerWidth)
-	// Body lines that are not program rows: the search input and its rule. The
-	// match count rides the search line.
-	rows, hints = m.panelBody(launcherMaxVisible, 2, width, nil, launcherHints)
-	return width, rows, hints
+	return m.listOverlayLayout(m.launcherOverlay(nil))
+}
+
+// launcherOverlay is the launcher as the shared list overlay draws it, in
+// the picker's look and proportions: the programs at the left, on a screen
+// wide enough the program under the cursor at the right, and the filter
+// line under both. filtered is the rows to draw, nil for the layout alone.
+func (m *OS) launcherOverlay(filtered []LauncherItem) listOverlay {
+	width, preview := m.listSplit(launcherInnerWidth)
+	rows := launcherMaxVisible
+	if preview > 0 {
+		rows = m.listSplitRows()
+	}
+	iconW := m.launcherIconWidth()
+	empty := m.launcherEmptyLine()
+	return listOverlay{
+		Title:        "Run a program",
+		Width:        width,
+		MaxVisible:   rows,
+		Search:       true,
+		SearchLine:   func(w int) string { return m.launcherSearchLine(w, len(filtered)) },
+		PromptBelow:  preview > 0,
+		Preview:      func(w, n int) []string { return m.launcherPreview(filtered, w, n) },
+		PreviewWidth: preview,
+		Count:        len(filtered),
+		Selected:     m.launcherList.Cursor,
+		Scroll:       &m.launcherList.Scroll,
+		EmptyMsg:     empty,
+		// Before the scan has run past the loading delay the list is blank.
+		Pending: empty == "",
+		Look:    gumLook(),
+		Hints:   launcherHints,
+		RenderRow: func(i int, selected bool, rowBg color.Color, pal overlay.Palette, w int) string {
+			return launcherRowCells(filtered[i], selected, rowBg, gumPalette(pal), w, iconW)
+		},
+	}
+}
+
+// launcherSearchLine is the filter line: the prompt, the query with its
+// caret, and at the right how many programs match of how many there are.
+func (m *OS) launcherSearchLine(width, shown int) string {
+	pal := m.overlayUI()
+	bg := pal.Surface
+	count := overlay.Style(bg).Foreground(pal.FgMute).Render(fmt.Sprintf("%d/%d", shown, len(m.launcherItems())))
+	room := width - lipgloss.Width(count) - 1
+	if room < len(gumPrompt)+2 {
+		return ansi.Truncate(gumSearchLine(&m.launcherList, width, bg), max(width, 0), "")
+	}
+	line := gumSearchLine(&m.launcherList, room, bg)
+	if m.launcherList.Query.String() == "" {
+		hint := overlay.Truncate("Search programs...", room-len(gumPrompt))
+		line = gumPromptCell(bg)
+		if len(hint) > 0 {
+			line += overlay.Cursor(hint[:1], bg, pal.FgMute) +
+				overlay.Style(bg).Foreground(pal.FgMute).Italic(true).Render(hint[1:])
+		}
+	}
+	return overlay.Fill(line, width-lipgloss.Width(count), bg) + count
+}
+
+// launcherPreview is the program under the cursor: the name it goes by,
+// what it says of itself, and what enter runs and where it was found.
+func (m *OS) launcherPreview(filtered []LauncherItem, width, rows int) []string {
+	at := m.launcherList.Cursor
+	if rows < 1 || width < 8 || at < 0 || at >= len(filtered) {
+		return nil
+	}
+	pal := gumPalette(m.overlayUI())
+	ink := ticketColors(pal)
+	e := filtered[at].Entry
+	p := newFeedPen(pal.Surface, width)
+	p.wrapped(ink, e.Label(), pal.Fg, true)
+	if e.Detail != "" {
+		p.wrapped(ink, e.Detail, ink.green, false)
+	}
+	p.blank()
+	p.fact(ink, "name  ", e.Name, ink.magenta)
+	p.fact(ink, "runs  ", e.Path, ink.blue)
+	p.fact(ink, "found ", e.Dir, ink.cyan)
+	source := e.Source
+	if source == "" {
+		source = applist.SourcePath
+	}
+	p.fact(ink, "source", source, ink.yellow)
+	p.blank()
+	p.put(p.span(overlay.EnterGlyph+" runs it in a new pane.  tab types its name into this one.", ink.quiet, false))
+	return p.out(rows)
 }
 
 // launcherIconWidth is the cells each row gives up to its icon, zero when the
@@ -70,68 +153,18 @@ func (m *OS) renderLauncher() (string, overlay.Geometry, []overlayRowHit) {
 	items := m.launcherItems()
 	filtered := FilterLauncherItems(items, m.launcherList.Query.String(), m.launchHistory)
 
-	pal := m.overlayUI()
-	bg := pal.Surface
+	cfg := m.launcherOverlay(filtered)
+	m.launcherList.Fit(len(filtered), cfg.MaxVisible)
+	content, geo, rows := m.renderListOverlay(cfg)
 
-	width, visible, hints := m.launcherLayout()
-	iconW := m.launcherIconWidth()
-	m.launcherList.Fit(len(filtered), visible)
-
-	var lines []string
-
-	// The accent is the theme's and the panel's ground is not, so both are
-	// measured against it. The cursor is a block, so the mark floor is enough.
-	search := launcherPicker().searchLine(m, width)
-	count := ""
-	if len(filtered) > visible {
-		count = fmt.Sprintf("%d of %d programs", len(filtered), len(items))
-	}
-	lines = append(lines, searchWithCount(search, count, width, bg, pal), overlay.Rule(width, bg, pal))
-
-	start, end := 0, 0
-	if len(filtered) == 0 {
-		if msg := m.launcherEmptyLine(); msg != "" {
-			lines = append(lines, overlay.Empty{Message: msg, Hint: overlay.Hint{Key: "esc", Label: "close"}}.Lines(width, visible, bg, pal)...)
-		}
-		for len(lines) < visible+2 {
-			lines = append(lines, overlay.Style(bg).Render(" "))
-		}
-	} else {
-		start = m.launcherList.Scroll
-		end = min(start+visible, len(filtered))
-		for i := start; i < end; i++ {
-			lines = append(lines, launcherRow(filtered[i], i == m.launcherList.Cursor, pal, width, iconW))
-		}
-		for len(lines) < visible+2 {
-			lines = append(lines, overlay.Style(bg).Render(" "))
-		}
-	}
-
-	panel := overlay.Panel{
-		// No glyph, matching the palette: the title carries the meaning and a
-		// Nerd Font mark beside it is one more thing to degrade on a host
-		// without the font.
-		Title: "Run a program",
-		Width: width,
-		Body:  strings.Join(lines, "\n"),
-		Hints: hints,
-	}
-	content, geo := panel.Render(pal)
-
-	var rows []overlayRowHit
 	m.launcherIconCells = m.launcherIconCells[:0]
-	for i := start; i < end; i++ {
-		rowY := geo.BodyY + (i - start) + 2 // +2 for the search line and rule
-		rows = append(rows, overlayRowHit{
-			Rect: overlay.Rect{X0: 0, Y0: rowY, X1: geo.Width, Y1: rowY + 1},
-			Idx:  i,
-		})
-		if iconW > 0 {
+	if m.launcherIconWidth() > 0 {
+		for _, row := range rows {
 			m.launcherIconCells = append(m.launcherIconCells, launcherIconPlacement{
-				Name: filtered[i].Entry.Icon,
+				Name: filtered[row.Idx].Entry.Icon,
 				// The marker is two cells wide and the icon sits right after it.
 				X: geo.BodyX + 2,
-				Y: rowY,
+				Y: row.Rect.Y0,
 			})
 		}
 	}
@@ -178,7 +211,12 @@ func (m *OS) launcherEmptyLine() string {
 // name, and a right-hand detail, with a full-width highlight bar when selected.
 func launcherRow(item LauncherItem, selected bool, pal overlay.Palette, width, iconW int) string {
 	st := overlay.RowState{Cursor: selected, Focused: true}
-	bg := pal.Ground(st, pal.Surface)
+	return pal.Row(launcherRowCells(item, selected, pal.Ground(st, pal.Surface), pal, width, iconW), width, st, pal.Surface)
+}
+
+// launcherRowCells is launcherRow's content on bg, the row's own ground, for
+// a host that fills the row and draws the highlight bar itself.
+func launcherRowCells(item LauncherItem, selected bool, bg color.Color, pal overlay.Palette, width, iconW int) string {
 	nameColor := pal.FgDim
 	if selected {
 		nameColor = pal.Fg
@@ -194,10 +232,7 @@ func launcherRow(item LauncherItem, selected bool, pal overlay.Palette, width, i
 		}
 	}
 
-	marker := "  "
-	if selected {
-		marker = "› "
-	}
+	marker := gotoRowMarker(selected)
 	// The icon's cells are blank in the text. A row whose program has no icon
 	// still leaves them, so every name in the list starts at the same column.
 	icon := overlay.Style(bg).Render(strings.Repeat(" ", iconW))
@@ -207,7 +242,7 @@ func launcherRow(item LauncherItem, selected bool, pal overlay.Palette, width, i
 		icon + launcherRowName(name, item.Match, bg, nameColor, selected, pal)
 
 	gap := max(width-lipgloss.Width(left)-detailW, 1)
-	return pal.Row(left+overlay.Style(bg).Render(strings.Repeat(" ", gap))+detail, width, st, pal.Surface)
+	return left + overlay.Style(bg).Render(strings.Repeat(" ", gap)) + detail
 }
 
 // launcherDetail is a row's right-hand meta slot: what the entry says about

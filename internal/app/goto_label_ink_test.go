@@ -45,8 +45,8 @@ func TestGotoLabelTellsTheSessionFromThePane(t *testing.T) {
 		if !strings.HasSuffix(got, title.Render(r.title)) {
 			t.Errorf("%s: the pane's title is not in the pane's colour: %q", r.title, got)
 		}
-		if !strings.Contains(got, base.Render(" › "+r.wsLabel+" › ")) {
-			t.Errorf("%s: what joins the two is not in the label's own colour: %q", r.title, got)
+		if !strings.Contains(got, base.Render(" › ")+overlay.Style(bg).Foreground(ink.blue).Render(r.wsLabel)+base.Render(" › ")) {
+			t.Errorf("%s: the workspace is not in its own colour between the marks: %q", r.title, got)
 		}
 	}
 	if got := draw(gotoRow{kind: gotoSession, sessionLabel: "icarus_adapter"}); got != session.Render("icarus_adapter") {

@@ -604,6 +604,8 @@ At the screen centre, on a screen wide enough, the picker is 80% of the screen's
 
 The picker is drawn as the `ics` shell picker is with gum: an italic title in cyan and no frame, a `> ` prompt, `>` on the cursor row, the characters a filter matched in the same cyan, and the text in off-white.
 
+The launcher (`launcher`, "Run a program") is drawn the same way: the programs at the left, the program under the cursor at the right, the filter line at the bottom. `space` `l` in the picker opens it.
+
 With nothing typed, `space` is the picker's leader. `space` `t` lists the tickets of the icarus serve this machine's icarus client uses (`tui.hosts` in `~/.icarus/settings.json`), and `space` `g` lists the places again. The open tickets are listed, the most urgent first, and a filter finds the finished ones too. The preview is the ticket and the last messages of its room. `enter` on a ticket puts the keyboard on the prompt under the preview, `enter` there posts the line to the ticket's room, and `esc` gives the keyboard back to the list. `ctrl+r` reads the tickets again.
 
 The same leader lists what the icarus web UI shows in its calendar column, read from the same serve. They are for looking: `enter` does nothing on a row, and `ctrl+r` reads the list again.

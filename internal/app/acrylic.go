@@ -31,11 +31,12 @@ import (
 const (
 	whichKeyLayerID = "whichkey"
 	gotoLayerID     = "goto"
+	launcherLayerID = "launcher"
 )
 
 // acrylicLayer reports whether a layer is drawn as acrylic.
 func acrylicLayer(id string) bool {
-	return id == whichKeyLayerID || id == gotoLayerID
+	return id == whichKeyLayerID || id == gotoLayerID || id == launcherLayerID
 }
 
 // acrylicPass is the cells one overlay covered and the mixes made for it. The
