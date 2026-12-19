@@ -51,7 +51,7 @@ func TestGotoWorkspaceRowKeepsItsFacts(t *testing.T) {
 		}
 		// The panel's own right-hand pad survives, so the row does not run to the
 		// panel edge the way an over-wide row does.
-		if !strings.HasSuffix(plain, "  ") {
+		if !strings.HasSuffix(strings.TrimSuffix(plain, "║"), " ") {
 			t.Errorf("term=%d: row runs to the panel edge: %q", term, plain)
 		}
 	}

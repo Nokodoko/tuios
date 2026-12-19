@@ -258,7 +258,7 @@ func TestGotoSearchLineCountsAndFits(t *testing.T) {
 	}
 	m.gotoPicker.list.Query.Set("")
 	line := ansi.Strip(m.gotoSearchLine(64))
-	if !strings.Contains(line, "ilter...") {
+	if !strings.Contains(line, "earch sessions...") {
 		t.Errorf("empty filter line has no placeholder: %q", line)
 	}
 	if !strings.HasSuffix(strings.TrimRight(line, " "), "/"+itoa(len(m.gotoPicker.rows))) {

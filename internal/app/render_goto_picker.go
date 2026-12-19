@@ -19,8 +19,6 @@ const (
 	// gotoPickerWidth is the picker's preferred inner width, at the centre
 	// and as the corner drop-down alike: its rows need the room.
 	gotoPickerWidth = 80
-	// gotoPlaceholder is what the filter line says before anything is typed.
-	gotoPlaceholder = "Filter..."
 	// gotoTagWidth is the kind tag's column: the longest tag and two spaces.
 	gotoTagWidth = len("workspace") + 2
 	// gotoMinRows is room for the empty message and its hint.
@@ -60,6 +58,7 @@ func (m *OS) renderGotoPicker() (string, overlay.Geometry, []overlayRowHit) {
 		Selected:     g.list.Cursor,
 		Scroll:       &g.list.Scroll,
 		EmptyMsg:     empty,
+		Look:         gumLook(),
 		Hints: []overlay.Hint{
 			{Key: overlay.EnterGlyph, Label: "go"},
 			{Key: "@ # !", Label: "filter"},
@@ -77,13 +76,13 @@ func (m *OS) renderGotoPicker() (string, overlay.Geometry, []overlayRowHit) {
 			return []string{overlay.Style(pal.Surface).Foreground(pal.Warning).Render(overlay.Truncate(ask, width))}
 		},
 		RenderRow: func(i int, selected bool, rowBg color.Color, pal overlay.Palette, width int) string {
-			return m.gotoPickerRow(rows[i], selected, rowBg, pal, width)
+			return m.gotoPickerRow(rows[i], selected, rowBg, gumPalette(pal), width)
 		},
 	})
 }
 
-// gotoSearchLine is the filter line: the sigil, the query with its caret, and
-// at the right how many places match of how many there are. An empty query
+// gotoSearchLine is the filter line: the prompt, the query with its caret,
+// and at the right how many rows match of how many there are. An empty query
 // shows the caret on a muted placeholder.
 func (m *OS) gotoSearchLine(width int) string {
 	g := &m.gotoPicker
@@ -91,21 +90,23 @@ func (m *OS) gotoSearchLine(width int) string {
 	bg := pal.Surface
 	count := overlay.Style(bg).Foreground(pal.FgMute).Render(strconv.Itoa(m.gotoCount()) + "/" + strconv.Itoa(m.gotoTotal()))
 	room := width - lipgloss.Width(count) - 1
-	if room < lipgloss.Width(overlay.Sigil())+2 {
-		// The shared line draws its sigil and a caret whatever the room.
-		return ansi.Truncate(gotoPicker().searchLine(m, width), max(width, 0), "")
+	if room < len(gumPrompt)+2 {
+		// The line draws its prompt and a caret whatever the room.
+		return ansi.Truncate(gumSearchLine(&g.list, width, bg), max(width, 0), "")
 	}
-	line := gotoPicker().searchLine(m, room)
+	line := gumSearchLine(&g.list, room, bg)
 	if g.list.Query.String() == "" {
-		sigil := overlay.Style(bg).Foreground(theme.Readable(pal.AccentBright, bg)).Bold(true).Render(overlay.Sigil())
-		words := gotoPlaceholder
-		if g.leader {
+		words := gumPlacesPlaceholder
+		switch {
+		case g.leader:
 			// Space was pressed: the line says what the next key picks.
 			words = "t tickets   g go to"
+		case g.source == gotoTickets:
+			words = gumTicketsPlaceholder
 		}
-		hint := overlay.Truncate(words, room-lipgloss.Width(overlay.Sigil()))
+		hint := overlay.Truncate(words, room-len(gumPrompt))
 		first, size := utf8.DecodeRuneInString(hint)
-		line = sigil
+		line = gumPromptCell(bg)
 		if size > 0 {
 			line += overlay.Cursor(string(first), bg, pal.FgMute) +
 				overlay.Style(bg).Foreground(pal.FgMute).Italic(true).Render(hint[size:])
@@ -114,16 +115,13 @@ func (m *OS) gotoSearchLine(width int) string {
 	return overlay.Fill(line, width-lipgloss.Width(count), bg) + count
 }
 
-// gotoRowMarker is the two-cell marker a go-to row opens with: a bullet on
-// the cursor row.
+// gotoRowMarker is the two-cell marker a row of the picker opens with: the
+// look's mark on the cursor row.
 func gotoRowMarker(selected bool) string {
-	switch {
-	case !selected:
+	if !selected {
 		return "  "
-	case overlay.UseASCII():
-		return "> "
 	}
-	return "• "
+	return gumMark
 }
 
 // gotoLabel draws a row's label with the characters the fuzzy words matched

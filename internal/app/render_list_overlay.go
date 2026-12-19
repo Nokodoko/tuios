@@ -73,6 +73,9 @@ type listOverlay struct {
 	// say. The cursor row is still drawn, on the quiet ground (see
 	// overlay.RowState), so the list says which row the editor is for.
 	Unfocused bool
+	// Look, when set, is the panel's own frame and title. See
+	// overlay.PanelLook.
+	Look *overlay.PanelLook
 }
 
 // listOverlayLayout returns the fitted inner width and visible row count for a
@@ -201,6 +204,7 @@ func (m *OS) renderListOverlay(cfg listOverlay) (string, overlay.Geometry, []ove
 		Width: cfg.Width,
 		Body:  strings.Join(lines, "\n"),
 		Hints: cfg.Hints,
+		Look:  cfg.Look,
 	}
 	content, geo := panel.Render(pal)
 	if cfg.DetailAt != nil && detailRow >= 0 {

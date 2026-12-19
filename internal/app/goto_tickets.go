@@ -23,7 +23,6 @@ import (
 	"github.com/Gaurav-Gosain/tuios/internal/jsonx"
 	"github.com/Gaurav-Gosain/tuios/internal/overlay"
 	"github.com/Gaurav-Gosain/tuios/internal/textedit"
-	"github.com/Gaurav-Gosain/tuios/internal/theme"
 	"github.com/Gaurav-Gosain/tuios/pkg/fuzzy"
 )
 
@@ -581,6 +580,7 @@ func (m *OS) renderGotoTickets() (string, overlay.Geometry, []overlayRowHit) {
 		Selected:     g.list.Cursor,
 		Scroll:       &g.list.Scroll,
 		EmptyMsg:     empty,
+		Look:         gumLook(),
 		Pending:      !tk.loaded,
 		Unfocused:    tk.prompting,
 		Hints: []overlay.Hint{
@@ -590,7 +590,7 @@ func (m *OS) renderGotoTickets() (string, overlay.Geometry, []overlayRowHit) {
 			{Key: "esc", Label: "close"},
 		},
 		RenderRow: func(i int, selected bool, rowBg color.Color, pal overlay.Palette, width int) string {
-			return ticketRow(tk.items[rows[i]], selected, rowBg, pal, width)
+			return ticketRow(tk.items[rows[i]], selected, rowBg, gumPalette(pal), width)
 		},
 	})
 }
@@ -628,7 +628,7 @@ func ticketRow(t icarusTicket, selected bool, rowBg color.Color, pal overlay.Pal
 // prompt.
 func (m *OS) gotoTicketPreview(width, rows int) []string {
 	tk := &m.gotoPicker.tk
-	pal := m.overlayUI()
+	pal := gumPalette(m.overlayUI())
 	bg := pal.Surface
 	t, ok := m.gotoTicketAt()
 	if !ok || rows < 3 || width < 8 {
@@ -727,9 +727,8 @@ func (m *OS) ticketPromptLine(width int) string {
 	case tk.sending:
 		return quiet("Sending")
 	case tk.prompting && (tk.note == "" || tk.prompt.String() != ""):
-		sigil := overlay.Style(bg).Foreground(theme.Readable(pal.AccentBright, bg)).Bold(true).Render(overlay.Sigil())
 		before, at, after := tk.prompt.Parts()
-		return sigil + overlay.FieldLine(before, at, after, max(width-lipgloss.Width(overlay.Sigil())-1, 1), bg, pal.Fg)
+		return gumFieldLine(before, at, after, width-1, bg)
 	case tk.note != "":
 		return quiet(tk.note)
 	}

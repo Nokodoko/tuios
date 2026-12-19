@@ -146,7 +146,7 @@ func gotoPreviewPane(r gotoRow) (p gotoPaneRef, title, why string) {
 // name, a blank line, and the last rows of its pane's screen that fit.
 func (m *OS) gotoPreviewLines(width, rows int) []string {
 	g := &m.gotoPicker
-	pal := m.overlayUI()
+	pal := gumPalette(m.overlayUI())
 	bg := pal.Surface
 	list := m.gotoFiltered()
 	if rows < 1 || width < 4 || g.list.Cursor < 0 || g.list.Cursor >= len(list) {

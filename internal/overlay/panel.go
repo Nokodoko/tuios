@@ -35,6 +35,22 @@ type Panel struct {
 	ActiveTab int
 	Body      string // pre-styled, multi-line; each line is surface-filled
 	Hints     []Hint
+	// Look, when set, frames and titles the panel its own way. See PanelLook.
+	Look *PanelLook
+}
+
+// PanelLook is a panel drawn as a gum box: a double frame in Ink whatever the
+// palette says of frames, and the title as italic text in Ink with no chip.
+type PanelLook struct {
+	Ink color.Color
+}
+
+// lookFrame is the double frame of a PanelLook, or its ASCII stand-in.
+func lookFrame() (tl, tr, bl, br, h, v string) {
+	if UseASCII() {
+		return "+", "+", "+", "+", "=", "|"
+	}
+	return "╔", "╗", "╚", "╝", "═", "║"
 }
 
 // DefaultPanelPadding is the surface cells padding each side of a panel's
@@ -434,9 +450,13 @@ func (p Panel) Render(pal Palette) (string, Geometry) {
 	// A framed panel draws its hairline in the outermost padding cells, so the
 	// frame costs no geometry: the body, the tabs and every hit rectangle a
 	// host recorded are where they are on an unframed panel.
-	if pal.Framed && sidePad() >= 1 {
+	if (pal.Framed || p.Look != nil) && sidePad() >= 1 {
 		tl, tr, bl, br, h, v := panelFrame(pal)
 		edge := Style(bg).Foreground(pal.frameInk(pal.Edge))
+		if p.Look != nil {
+			tl, tr, bl, br, h, v = lookFrame()
+			edge = Style(bg).Foreground(p.Look.Ink)
+		}
 		side := edge.Render(v)
 		inner := totalW - 2
 		innerPad := Style(bg).Render(strings.Repeat(" ", sidePad()-1))
@@ -455,6 +475,9 @@ func (p Panel) Render(pal Palette) (string, Geometry) {
 
 	// 1: title chip. The whole row is a drag handle.
 	chip := Chip(Truncate(p.Title, max(p.Width-2, 1)), pal.Accent, pal.PillFg)
+	if p.Look != nil {
+		chip = Style(bg).Foreground(p.Look.Ink).Italic(true).Render(Truncate(p.Title, max(p.Width, 1)))
+	}
 	lines = append(lines, line(chip))
 	geo.TitleBar = Rect{X0: 0, Y0: len(lines) - 1, X1: totalW, Y1: len(lines)}
 	lines = append(lines, blank) // 2: blank
