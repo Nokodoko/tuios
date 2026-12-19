@@ -33,6 +33,7 @@ func (d *ActionDispatcher) registerPrefixHandlers() {
 	// Main prefix (leader, ...)
 	d.Register("prefix_rename_window", handlePrefixRenameWindow)
 	d.Register("prefix_keybinds", handlePrefixKeybinds)
+	d.Register("prefix_whichkey", handlePrefixWhichKey)
 	d.Register("prefix_next_window", handlePrefixNextWindow)
 	d.Register("prefix_prev_window", handlePrefixPrevWindow)
 	for i := range 10 {
@@ -173,6 +174,13 @@ func makeSubPrefixHandler(sub app.SubMenu) ActionHandler {
 		o.OpenSubMenu(sub)
 		return o, nil
 	}
+}
+
+// handlePrefixWhichKey shows the which-key menu now and keeps the leader
+// armed, so the key after it still runs what the menu lists.
+func handlePrefixWhichKey(_ tea.KeyPressMsg, o *app.OS) (*app.OS, tea.Cmd) {
+	o.ShowWhichKey()
+	return o, nil
 }
 
 // handlePrefixCancel dismisses a prefix without doing anything else. The prefix

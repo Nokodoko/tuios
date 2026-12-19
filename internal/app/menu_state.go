@@ -21,6 +21,15 @@ func (m *OS) ArmLeader() {
 	m.setMenus(MenuState{Prefix: true}, true, "leader")
 }
 
+// ShowWhichKey keeps the leader armed and shows its which-key menu at once,
+// with no wait: the which-key time is put back past the delay. The next key
+// is still read as the key after the leader, so the menu is something to
+// read and then act on. It is the prefix_whichkey action.
+func (m *OS) ShowWhichKey() {
+	m.setMenus(MenuState{Prefix: true}, false, "which-key")
+	m.LastPrefixTime = time.Now().Add(-m.Settings.WhichKeyDelay() - time.Second)
+}
+
 // OpenSubMenu opens sub-menu s of the leader and starts the which-key wait
 // again, so the chord gets a fresh timeout.
 func (m *OS) OpenSubMenu(s SubMenu) {

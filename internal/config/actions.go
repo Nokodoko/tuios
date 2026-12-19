@@ -436,6 +436,7 @@ var actionTable = [...]ActionSpec{
 	// Prefix Mode
 	{Name: "prefix_rename_window", Desc: "Rename window"},
 	{Name: "prefix_keybinds", Desc: "Open the keybind manager"},
+	{Name: "prefix_whichkey", Desc: "Show the which-key menu now, with the leader still armed"},
 	{Name: "prefix_next_window", Desc: "Next window", GUI: true, Mobile: MobileButton{Label: "next", Order: 3}, Aliases: []Action{"window_prefix_next"}},
 	{Name: "prefix_prev_window", Desc: "Previous window", GUI: true, Mobile: MobileButton{Label: "prev", Order: 4}, Aliases: []Action{"window_prefix_prev"}},
 	{Name: "prefix_select_0", Desc: "Jump to window 0", GUI: true},
