@@ -39,10 +39,12 @@ type Panel struct {
 	Look *PanelLook
 }
 
-// PanelLook is a panel drawn as a gum box: a thin frame in Ink whatever the
-// palette says of frames, and the title as italic text in Ink with no chip.
+// PanelLook is a panel drawn as a gum box: the title as italic text in Ink
+// with no chip, and with Frame a thin frame in Ink whatever the palette says
+// of frames.
 type PanelLook struct {
-	Ink color.Color
+	Ink   color.Color
+	Frame bool
 }
 
 // lookFrame is the thin rounded frame of a PanelLook, or its ASCII stand-in.
@@ -452,10 +454,10 @@ func (p Panel) Render(pal Palette) (string, Geometry) {
 	// A framed panel draws its hairline in the outermost padding cells, so the
 	// frame costs no geometry: the body, the tabs and every hit rectangle a
 	// host recorded are where they are on an unframed panel.
-	if (pal.Framed || p.Look != nil) && sidePad() >= 1 {
+	if (pal.Framed || (p.Look != nil && p.Look.Frame)) && sidePad() >= 1 {
 		tl, tr, bl, br, h, v := panelFrame(pal)
 		edge := Style(bg).Foreground(pal.frameInk(pal.Edge))
-		if p.Look != nil {
+		if p.Look != nil && p.Look.Frame {
 			tl, tr, bl, br, h, v = lookFrame()
 			edge = Style(bg).Foreground(p.Look.Ink)
 		}

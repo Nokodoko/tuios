@@ -6,8 +6,9 @@ import (
 )
 
 // TestPickerWearsTheGumLook: the places and the tickets are both drawn as the
-// ics picker is, with a thin frame and an italic title in the look's cyan,
-// a "> " prompt over a "Search ..." placeholder, and ">" on the cursor row.
+// ics picker is, with an italic title in the look's cyan, a "> " prompt over
+// a "Search ..." placeholder, ">" on the cursor row, and a thin cyan frame
+// when gumFramed asks for one and no frame at all when it does not.
 func TestPickerWearsTheGumLook(t *testing.T) {
 	truecolor(t)
 	m := gotoSplitOS(t, 220, 60)
@@ -21,10 +22,21 @@ func TestPickerWearsTheGumLook(t *testing.T) {
 		content, _, _ := m.renderGotoPicker()
 		raw := strings.Split(content, "\n")
 		lines := plainLines(content)
-		if !strings.HasPrefix(lines[0], "╭─") || !strings.HasSuffix(lines[0], "─╮") || !strings.Contains(raw[0], cyan) {
+		last := len(lines) - 1
+		switch {
+		case !gumFramed:
+			for i, l := range lines {
+				if i == 0 || i == last {
+					if strings.TrimSpace(l) != "" {
+						t.Errorf("%s: the unframed panel's edge row %d is not blank: %q", name, i, l)
+					}
+				} else if strings.HasPrefix(l, "│") || strings.HasSuffix(l, "│") {
+					t.Errorf("%s: row %d of the unframed panel has a frame: %q", name, i, l)
+				}
+			}
+		case !strings.HasPrefix(lines[0], "╭─") || !strings.HasSuffix(lines[0], "─╮") || !strings.Contains(raw[0], cyan):
 			t.Errorf("%s: the top edge is not a thin cyan frame: %q", name, raw[0])
-		}
-		if last := len(lines) - 1; !strings.HasPrefix(lines[last], "╰─") || !strings.HasSuffix(lines[last], "─╯") {
+		case !strings.HasPrefix(lines[last], "╰─") || !strings.HasSuffix(lines[last], "─╯"):
 			t.Errorf("%s: the bottom edge is not a thin frame: %q", name, lines[last])
 		}
 		at := lineWith(lines, title)
@@ -38,7 +50,7 @@ func TestPickerWearsTheGumLook(t *testing.T) {
 			t.Errorf("%s: the cursor row is not marked \"> %s\" in cyan:\n%s", name, row, strings.Join(lines, "\n"))
 		}
 		for i, l := range lines {
-			if !strings.HasPrefix(l, "│") && i > 0 && i < len(lines)-1 || !strings.HasSuffix(l, "│") && i > 0 && i < len(lines)-1 {
+			if gumFramed && i > 0 && i < last && (!strings.HasPrefix(l, "│") || !strings.HasSuffix(l, "│")) {
 				t.Errorf("%s: row %d is outside the frame: %q", name, i, l)
 			}
 		}

@@ -32,8 +32,12 @@ const (
 	gumTicketsPlaceholder = "Search tickets..."
 )
 
-// gumLook is the picker's frame and title.
-func gumLook() *overlay.PanelLook { return &overlay.PanelLook{Ink: gumInk} }
+// gumFramed says the picker draws the look's thin frame. Without it the
+// panel has no edge of its own, as the panes have none with hidden borders.
+const gumFramed = false
+
+// gumLook is the picker's title and, with gumFramed, its frame.
+func gumLook() *overlay.PanelLook { return &overlay.PanelLook{Ink: gumInk, Frame: gumFramed} }
 
 // gumPalette is pal with the look's colours where the picker's rows and
 // lines read them: the mark and a match in the cyan, the text in the
