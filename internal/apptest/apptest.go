@@ -623,7 +623,6 @@ var frameKinds = []frameKind{
 	{"╭", "╮", "╰", "╯", "─", "│"},
 	{"┌", "┐", "└", "┘", "─", "│"},
 	{"┏", "┓", "┗", "┛", "━", "┃"},
-	{"╔", "╗", "╚", "╝", "═", "║"},
 }
 
 // Panels finds the panel frames on screen: every box whose top edge starts

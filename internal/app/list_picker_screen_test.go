@@ -282,7 +282,7 @@ func TestTheOldSwitchersOpenGoto(t *testing.T) {
 	}
 	queryLine := func(f *apptest.Fixture) string {
 		for _, row := range f.Screen() {
-			if at := strings.LastIndex(row, "/"); strings.HasPrefix(strings.TrimLeft(row, " │|║"), "> ") && at > 0 && at+1 < len(row) && row[at-1] >= '0' && row[at-1] <= '9' && row[at+1] >= '0' && row[at+1] <= '9' {
+			if at := strings.LastIndex(row, "/"); strings.HasPrefix(strings.TrimLeft(row, " │|"), "> ") && at > 0 && at+1 < len(row) && row[at-1] >= '0' && row[at-1] <= '9' && row[at+1] >= '0' && row[at+1] <= '9' {
 				return row
 			}
 		}

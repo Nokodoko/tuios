@@ -27,6 +27,18 @@ func plainLines(content string) []string {
 	return strings.Split(ansiEscape.ReplaceAllString(content, ""), "\n")
 }
 
+// dividerAt is the byte offset of the bar between the list and the preview
+// on a row of a panel, -1 on a row with none. The panel's own frame, which is
+// the same glyph at the row's two ends, is not it.
+func dividerAt(line string) int {
+	rest := strings.TrimPrefix(line, listDivider())
+	at := strings.Index(strings.TrimSuffix(rest, listDivider()), listDivider())
+	if at < 0 {
+		return -1
+	}
+	return at + len(line) - len(rest)
+}
+
 func lineWith(lines []string, sub string) int {
 	for i, l := range lines {
 		if strings.Contains(l, sub) {
@@ -51,7 +63,7 @@ func TestGotoSplitsIntoListPreviewAndPromptBelow(t *testing.T) {
 	content, geo, hits := m.renderGotoPicker()
 	lines := plainLines(content)
 	row, prompt := lineWith(lines, "› one"), lineWith(lines, "kind:pane")
-	if row < 0 || !strings.Contains(lines[row], listDivider()) {
+	if row < 0 || dividerAt(lines[row]) < 0 {
 		t.Fatalf("no row with a preview beside it in:\n%s", strings.Join(lines, "\n"))
 	}
 	if prompt < row {
@@ -62,7 +74,7 @@ func TestGotoSplitsIntoListPreviewAndPromptBelow(t *testing.T) {
 			t.Errorf("line %d is %d cells, the panel is %d: %q", i, w, geo.Width, lines[i])
 		}
 	}
-	bar := lipgloss.Width(lines[row][:strings.Index(lines[row], listDivider())])
+	bar := lipgloss.Width(lines[row][:dividerAt(lines[row])])
 	for _, h := range hits {
 		if h.Rect.X1 > bar {
 			t.Errorf("row %d takes clicks to column %d, past the divider at %d", h.Idx, h.Rect.X1, bar)
@@ -115,7 +127,7 @@ func TestGotoIsTheListAloneWhenNarrowOrADropDown(t *testing.T) {
 		if row < 0 || prompt < 0 || prompt > row {
 			t.Errorf("%s: filter line %d, first row %d, want the filter over the list", name, prompt, row)
 		}
-		if row >= 0 && strings.Contains(strings.TrimRight(lines[row], " "), listDivider()+" ") {
+		if row >= 0 && dividerAt(lines[row]) >= 0 {
 			t.Errorf("%s: the row has a preview beside it: %q", name, lines[row])
 		}
 		if m.GotoPreviewWanted() != nil {

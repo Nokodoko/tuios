@@ -9,7 +9,7 @@ import (
 	"github.com/Gaurav-Gosain/tuios/internal/overlay"
 )
 
-// The picker's look is the one the ics shell picker draws with gum: a double
+// The picker's look is the one the ics shell picker draws with gum, with a thin
 // frame and an italic title in cyan, a "> " prompt and a ">" on the cursor
 // row in the same cyan, the characters a filter matched in it too, and the
 // text in gum's off-white. The places and the tickets share it.

@@ -39,18 +39,20 @@ type Panel struct {
 	Look *PanelLook
 }
 
-// PanelLook is a panel drawn as a gum box: a double frame in Ink whatever the
+// PanelLook is a panel drawn as a gum box: a thin frame in Ink whatever the
 // palette says of frames, and the title as italic text in Ink with no chip.
 type PanelLook struct {
 	Ink color.Color
 }
 
-// lookFrame is the double frame of a PanelLook, or its ASCII stand-in.
+// lookFrame is the thin rounded frame of a PanelLook, or its ASCII stand-in.
+// It is not the configured frame: with the hidden border style that one is
+// blank, and this panel's frame is drawn whatever the panes' is.
 func lookFrame() (tl, tr, bl, br, h, v string) {
 	if UseASCII() {
-		return "+", "+", "+", "+", "=", "|"
+		return "+", "+", "+", "+", "-", "|"
 	}
-	return "╔", "╗", "╚", "╝", "═", "║"
+	return "╭", "╮", "╰", "╯", "─", "│"
 }
 
 // DefaultPanelPadding is the surface cells padding each side of a panel's
