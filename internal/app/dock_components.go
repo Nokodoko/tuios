@@ -225,10 +225,24 @@ func (m *OS) dockCustomCell(name string) string {
 	if text == "" {
 		return ""
 	}
-	return renderDockCell(text, m.dockCellStyle(name), m.groundUI())
+	return renderDockCell(text, m.dockCellStyle(name), m.dockCells().PadWidth(), m.groundUI())
 }
 
-// renderDockCell draws a cell's text with a column either side. A cell with no
+// dockCells is [dock.cells], the zero value when there is no config.
+func (m *OS) dockCells() config.DockCellsConfig {
+	if m.UserConfig == nil {
+		return config.DockCellsConfig{}
+	}
+	return m.UserConfig.Dock.Cells
+}
+
+// dockCellGap is the bare run drawn between two cells that sit next to each
+// other, "" when [dock.cells] gap is 0.
+func (m *OS) dockCellGap() string {
+	return strings.Repeat(" ", m.dockCells().GapWidth())
+}
+
+// renderDockCell draws a cell's text with pad columns either side. A cell with no
 // style rests on Panel in FgDim, as every cell did before styles existed. A
 // styled one takes its own colours; an unset background still falls back to
 // Panel, for the SGR-reset reason dockCustomCell gives. A value that is not a
@@ -237,7 +251,7 @@ func (m *OS) dockCustomCell(name string) string {
 // A role such as accent is read off the dock's own palette.
 // An unset foreground is the dim ink made readable on the background the cell
 // really has. The caps are drawn in that background colour.
-func renderDockCell(text string, st config.DockCellStyle, pal overlay.Palette) string {
+func renderDockCell(text string, st config.DockCellStyle, pad int, pal overlay.Palette) string {
 	bg := pal.Panel
 	if c := theme.ConfigColorOn(st.Bg, &pal); c != nil {
 		bg = c
@@ -246,7 +260,8 @@ func renderDockCell(text string, st config.DockCellStyle, pal overlay.Palette) s
 	if c := theme.ConfigColorOn(st.Fg, &pal); c != nil {
 		fg = c
 	}
-	body := lipgloss.NewStyle().Background(bg).Foreground(fg).Bold(st.Bold).Render(" " + text + " ")
+	side := strings.Repeat(" ", pad)
+	body := lipgloss.NewStyle().Background(bg).Foreground(fg).Bold(st.Bold).Render(side + text + side)
 	if st.CapLeft == "" && st.CapRight == "" {
 		return body
 	}
@@ -329,12 +344,17 @@ func dockCellClickable(name string) bool {
 	return strings.HasPrefix(name, config.DockCustomPrefix) || strings.HasPrefix(name, config.DockPluginPrefix) || name == config.DockComponentTransfers
 }
 
-// dockCustomWidth is the room a side's custom cells want.
+// dockCustomWidth is the room a side's custom cells want, with a gap between
+// each pair. Cells a built-in separates are drawn without one, so this is an
+// upper bound there.
 func (m *OS) dockCustomWidth(names []string) int {
 	_, widths, _ := m.dockCustomCells(names)
 	total := 0
 	for _, w := range widths {
 		total += w
+	}
+	if n := len(widths); n > 1 {
+		total += (n - 1) * m.dockCells().GapWidth()
 	}
 	return total
 }
@@ -516,15 +536,19 @@ func (m *OS) renderDockRightCells(room int, meterStyle lipgloss.Style) (string, 
 		}
 	}
 
+	gap := m.dockCellGap()
 	for {
 		var b strings.Builder
 		var hits []dockCustomHit
 		x := 0
-		for _, seg := range segs {
+		for i, seg := range segs {
 			text, width := seg.text, seg.width
 			if seg.meters {
 				text = meterStyle.Render(strings.Join(meters, " "))
 				width = lipgloss.Width(text)
+			} else if i > 0 && !segs[i-1].meters {
+				b.WriteString(gap)
+				x += len(gap)
 			}
 			if seg.hit {
 				hits = append(hits, dockCustomHit{X0: x, X1: x + width, Name: seg.name})

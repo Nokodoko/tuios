@@ -101,7 +101,7 @@ func (m *OS) pluginCellDrawn(name string) string {
 		return ""
 	}
 	text := dockengine.TruncateCell(c.Text, config.DockCustomDefaultMaxWidth)
-	return renderDockCell(text, config.DockCellStyle{}, m.groundUI())
+	return renderDockCell(text, config.DockCellStyle{}, m.dockCells().PadWidth(), m.groundUI())
 }
 
 // runPluginCellClick runs the action a cell names. The daemon refuses a

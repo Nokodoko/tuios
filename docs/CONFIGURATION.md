@@ -2177,6 +2177,10 @@ count and a percent, `3 copies 42%`. `waiting` means a link is down, and
 default list. `[dock.session]` takes `format` (`{session}`, `{workspace}`,
 `{pane}`) and the cell style keys `fg`, `bg`, `bold`, `cap_left` and
 `cap_right`, which `[dock.custom.NAME]` takes too. Colours take any [colour value](#colour-values).
+`[dock.cells]` sets the spacing every cell shares: `pad` is the blank columns
+between a cell's text and each of its ends (default 1; 0 suits a cell with
+caps), and `gap` is the bare columns between two neighbouring cells (default
+0). Both take 0 to 4.
 A custom component's first line of stdout becomes its cell, it is hidden when
 the command fails, and `tuios list-dock-components` says which and why.
 tuios runs one copy of the command at a time. When an event arrives while the

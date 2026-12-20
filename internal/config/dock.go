@@ -152,6 +152,38 @@ type DockConfig struct {
 
 	// Session is [dock.session]: the "session" component's text and style.
 	Session DockSessionConfig `toml:"session,omitempty"`
+
+	// Cells is [dock.cells]: the spacing of the cell components.
+	Cells DockCellsConfig `toml:"cells,omitempty"`
+}
+
+// DockCellSpacingMax is the most columns [dock.cells] pad or gap may ask for.
+const DockCellSpacingMax = 4
+
+// DockCellsConfig is [dock.cells]: the spacing every cell component shares (a
+// custom cell, a plugin's, the clock, the session).
+type DockCellsConfig struct {
+	// Pad is the blank columns between a cell's text and each of its ends.
+	// Unset is 1. A cell with caps reads well at 0, because the cap is
+	// already a column of the cell's ground either side of the text.
+	Pad *int `toml:"pad,omitempty"`
+
+	// Gap is the bare columns between two cells drawn next to each other
+	// (default 0, so the cells touch).
+	Gap int `toml:"gap,omitempty"`
+}
+
+// PadWidth is the pad in columns, held to 0..DockCellSpacingMax.
+func (c DockCellsConfig) PadWidth() int {
+	if c.Pad == nil {
+		return 1
+	}
+	return min(max(*c.Pad, 0), DockCellSpacingMax)
+}
+
+// GapWidth is the gap in columns, held to 0..DockCellSpacingMax.
+func (c DockCellsConfig) GapWidth() int {
+	return min(max(c.Gap, 0), DockCellSpacingMax)
 }
 
 // Workspace tab styles accepted by [dock.tabs] style.

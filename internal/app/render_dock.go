@@ -466,12 +466,19 @@ func (m *OS) renderDockString() (string, int) {
 	// The centre block walks the plan too. Anything the plan puts before
 	// "windows" is drawn before the minimized entries, and the entries' relative
 	// spans carry the offset that produces.
+	cellGap := m.dockCellGap()
+	afterCell := false
 	for _, name := range m.dockPlan.Center {
 		if name != config.DockComponentWindows {
 			cell := m.dockCustomCell(name)
 			if cell == "" {
 				continue
 			}
+			if afterCell {
+				dockItemsStr.WriteString(cellGap)
+				relX += len(cellGap)
+			}
+			afterCell = true
 			w := lipgloss.Width(cell)
 			dockItemsStr.WriteString(cell)
 			if dockCellClickable(name) {
@@ -480,6 +487,7 @@ func (m *OS) renderDockString() (string, int) {
 			relX += w
 			continue
 		}
+		afterCell = false
 
 		for _, dockItem := range layout.VisibleItems {
 			windowIndex := dockItem.WindowIndex
@@ -569,9 +577,10 @@ func (m *OS) renderDockString() (string, int) {
 		leftB.WriteString(calm)
 		leftX += chipW + lipgloss.Width(calm)
 	}
+	afterCell = false
 	for _, name := range m.dockPlan.Left {
 		var chunk string
-		custom := false
+		custom, cell := false, false
 		switch name {
 		case config.DockComponentMode:
 			chunk = styledModeText
@@ -589,11 +598,16 @@ func (m *OS) renderDockString() (string, int) {
 		case config.DockComponentTape:
 			chunk = styledTapeText
 		default:
-			chunk, custom = m.dockCustomCell(name), dockCellClickable(name)
+			chunk, custom, cell = m.dockCustomCell(name), dockCellClickable(name), true
 		}
 		if chunk == "" {
 			continue
 		}
+		if cell && afterCell {
+			leftB.WriteString(cellGap)
+			leftX += len(cellGap)
+		}
+		afterCell = cell
 		w := lipgloss.Width(chunk)
 		if custom {
 			m.dockCustomHits = append(m.dockCustomHits,
