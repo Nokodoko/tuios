@@ -676,18 +676,34 @@ func (m *OS) ResizeWindowByID(id, dir string, amount float64) (bool, error) {
 	if idx < 0 {
 		return false, errfmt.Errorf("no pane %s to resize", id)
 	}
-	w := m.Windows[idx]
+	span := m.PaneHeight()
+	if dir == "left" || dir == "right" {
+		span = m.PaneWidth()
+	}
+	return m.moveWindowBorder(m.Windows[idx], dir, int(math.Round(amount*float64(span)))), nil
+}
+
+// MoveFocusedBorder moves one border of the focused pane by cells columns or
+// rows, the way dir says, on the terms of ResizeWindowByID: the key moves the
+// divider the same way whichever side of it the focus is on. It reports
+// whether the pane's rectangle changed.
+func (m *OS) MoveFocusedBorder(dir string, cells int) bool {
+	if m.FocusedWindow < 0 || m.FocusedWindow >= len(m.Windows) {
+		return false
+	}
+	return m.moveWindowBorder(m.Windows[m.FocusedWindow], dir, cells)
+}
+
+// moveWindowBorder is the move behind ResizeWindowByID and MoveFocusedBorder,
+// by cells columns or rows, at least one.
+func (m *OS) moveWindowBorder(w *terminal.Window, dir string, cells int) bool {
 	if !m.AutoTiling || m.UseScrollingLayout || w.Workspace != m.CurrentWorkspace || w.Minimized || w.IsPopup {
-		return false, nil
+		return false
 	}
 	m.landSnapAnimations()
 	m.CancelAnimationsForWindow(w)
 	horizontal := dir == "left" || dir == "right"
-	span := m.PaneHeight()
-	if horizontal {
-		span = m.PaneWidth()
-	}
-	delta := max(int(math.Round(amount*float64(span))), 1)
+	delta := max(cells, 1)
 	if dir == "left" || dir == "up" {
 		delta = -delta
 	}
@@ -709,7 +725,7 @@ func (m *OS) ResizeWindowByID(id, dir string, amount float64) (bool, error) {
 	// The border on the side the move goes toward, else the far one.
 	moveFar := near
 	if near && far {
-		return false, nil
+		return false
 	}
 	nx, ny, nw, nh := x, y, width, height
 	switch {
@@ -727,8 +743,8 @@ func (m *OS) ResizeWindowByID(id, dir string, amount float64) (bool, error) {
 		ny, nh = y+delta, height-delta
 	}
 	if nw < 1 || nh < 1 {
-		return false, nil
+		return false
 	}
 	m.AdjustTilingNeighbors(w, nx, ny, nw, nh)
-	return w.X != x || w.Y != y || w.Width != width || w.Height != height, nil
+	return w.X != x || w.Y != y || w.Width != width || w.Height != height
 }

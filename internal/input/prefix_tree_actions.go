@@ -33,6 +33,10 @@ func (d *ActionDispatcher) registerPrefixTreeHandlers() {
 			"left": {-step, 0}, "right": {step, 0}, "up": {0, -step}, "down": {0, step},
 		} {
 			d.Register("resize_pane_"+name+"_"+strconv.Itoa(step), makeResizeStepHandler(dx[0], dx[1]))
+			d.Register("move_border_"+name+"_"+strconv.Itoa(step), func(_ tea.KeyPressMsg, o *app.OS) (*app.OS, tea.Cmd) {
+				o.MoveFocusedBorder(name, step)
+				return o, nil
+			})
 		}
 	}
 
