@@ -216,7 +216,7 @@ func (m *OS) GotoPickerActivate() {
 		return
 	}
 	if m.gotoFeedOpen() {
-		// A feed is read to look at: enter does nothing on a row.
+		m.gotoFeedAccept()
 		return
 	}
 	rows := m.gotoFiltered()

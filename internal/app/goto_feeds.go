@@ -52,6 +52,9 @@ type feedItem struct {
 	aside   bool
 	row     func(ink ticketInks, pal overlay.Palette, selected bool, rowBg color.Color, width int) string
 	preview func(ink ticketInks, pal overlay.Palette, bg color.Color, width, rows int) []string
+	// open is what enter does on the row, nil for a row that is only read.
+	// It reports whether it did something, for the picker to close on.
+	open func(m *OS) (tea.Cmd, bool)
 }
 
 // gotoFeedState is a feed while the picker lists it.
@@ -81,31 +84,41 @@ type GotoFeedMsg struct {
 // feedSpec is what a feed is called and how it is read.
 type feedSpec struct {
 	title, placeholder, none, noneOpen string
-	read                               func(call icarusCall, now time.Time) ([]feedItem, error)
+	// enter is what the footer says enter does on a row, "" when the feed's
+	// rows are only read.
+	enter string
+	read  func(call icarusCall, now time.Time) ([]feedItem, error)
 }
 
-// feedSpecs are the feeds by source.
-var feedSpecs = map[gotoSource]feedSpec{
-	gotoEvents: {
-		title: "Events", placeholder: "Search events...",
-		none: "No events", noneOpen: "Nothing ahead. Type to search the events before today",
-		read: readEvents,
-	},
-	gotoMail: {
-		title: "Mail", placeholder: "Search mail...",
-		none: "No mail", noneOpen: "Nothing kept. Type to search the junk too",
-		read: readMail,
-	},
-	gotoCalendar: {
-		title: "Calendar", placeholder: "Search days...",
-		none: "No days", noneOpen: "No days",
-		read: readCalendar,
-	},
+// feedSpecOf is the feed a source names, and whether it names one. It is a
+// function and not a table: a feed's reader reaches, through what enter does
+// on a row, the code that asks which feed is open, and Go refuses that cycle
+// in a package-level initializer.
+func feedSpecOf(source gotoSource) (feedSpec, bool) {
+	spec, ok := map[gotoSource]feedSpec{
+		gotoEvents: {
+			title: "Events", placeholder: "Search events...",
+			none: "No events", noneOpen: "Nothing ahead. Type to search the events before today",
+			read: readEvents,
+		},
+		gotoMail: {
+			title: "Mail", placeholder: "Search mail...",
+			none: "No mail", noneOpen: "Nothing kept. Type to search the junk too",
+			enter: "open in the mail client",
+			read:  readMail,
+		},
+		gotoCalendar: {
+			title: "Calendar", placeholder: "Search days...",
+			none: "No days", noneOpen: "No days",
+			read: readCalendar,
+		},
+	}[source]
+	return spec, ok
 }
 
 // gotoFeedOpen reports whether the picker lists a feed.
 func (m *OS) gotoFeedOpen() bool {
-	_, ok := feedSpecs[m.gotoPicker.source]
+	_, ok := feedSpecOf(m.gotoPicker.source)
 	return ok
 }
 
@@ -147,7 +160,7 @@ func (m *OS) gotoFeedRows() []int {
 func (m *OS) gotoFeedWanted() tea.Cmd {
 	g := &m.gotoPicker
 	f := &g.feed
-	spec, ok := feedSpecs[g.source]
+	spec, ok := feedSpecOf(g.source)
 	if !g.open || !ok || !f.wantList || f.loading {
 		return nil
 	}
@@ -180,7 +193,7 @@ func (m *OS) applyGotoFeed(msg GotoFeedMsg) {
 func (m *OS) renderGotoFeed() (string, overlay.Geometry, []overlayRowHit) {
 	g := &m.gotoPicker
 	f := &g.feed
-	spec := feedSpecs[g.source]
+	spec, _ := feedSpecOf(g.source)
 	rows := m.gotoFeedRows()
 	visible := m.gotoVisible()
 	g.tallest = visible
@@ -210,16 +223,47 @@ func (m *OS) renderGotoFeed() (string, overlay.Geometry, []overlayRowHit) {
 		EmptyMsg:     empty,
 		Look:         gumLook(),
 		Pending:      !f.loaded,
-		Hints: []overlay.Hint{
-			{Key: "ctrl+r", Label: "refresh"},
-			{Key: gumLeaderKeys, Label: gumLeaderWords},
-			{Key: "esc", Label: "close"},
-		},
+		Hints:        feedHints(spec),
 		RenderRow: func(i int, selected bool, rowBg color.Color, pal overlay.Palette, width int) string {
 			pal = gumPalette(pal)
 			return f.items[rows[i]].row(ticketColors(pal), pal, selected, rowBg, width)
 		},
 	})
+}
+
+// feedHints is a feed's footer: what enter does when it does something, the
+// refresh, the leader and the way out.
+func feedHints(spec feedSpec) []overlay.Hint {
+	hints := []overlay.Hint{
+		{Key: "ctrl+r", Label: "refresh"},
+		{Key: gumLeaderKeys, Label: gumLeaderWords},
+		{Key: "esc", Label: "close"},
+	}
+	if spec.enter != "" {
+		hints = append([]overlay.Hint{{Key: overlay.EnterGlyph, Label: spec.enter}}, hints...)
+	}
+	return hints
+}
+
+// gotoFeedAccept is enter on a row of a feed: the row's own action, when it
+// has one, and then the picker closes.
+func (m *OS) gotoFeedAccept() {
+	g := &m.gotoPicker
+	list := m.gotoFeedRows()
+	if g.list.Cursor < 0 || g.list.Cursor >= len(list) {
+		return
+	}
+	open := g.feed.items[list[g.list.Cursor]].open
+	if open == nil {
+		return
+	}
+	cmd, did := open(m)
+	if !did {
+		return
+	}
+	m.CloseGotoPicker()
+	// The picker's accept hands this on. See gotoPicker.
+	m.sidebarPendingCmd = cmd
 }
 
 // gotoFeedPreview draws the preview of the row under the cursor.
@@ -417,14 +461,17 @@ func readEvents(call icarusCall, now time.Time) ([]feedItem, error) {
 
 // icarusMail is a message as the serve's combined inbox lists it.
 type icarusMail struct {
-	Account string    `json:"account"`
-	Label   string    `json:"label"`
-	Kind    string    `json:"kind"`
-	From    string    `json:"from"`
-	Subject string    `json:"subject"`
-	Unread  bool      `json:"unread"`
-	Date    time.Time `json:"date"`
-	Triage  struct {
+	Account string `json:"account"`
+	// MessageID is the message's Message-ID header, "" from a serve that
+	// does not carry it yet.
+	MessageID string    `json:"message_id"`
+	Label     string    `json:"label"`
+	Kind      string    `json:"kind"`
+	From      string    `json:"from"`
+	Subject   string    `json:"subject"`
+	Unread    bool      `json:"unread"`
+	Date      time.Time `json:"date"`
+	Triage    struct {
 		Class  string `json:"class"`
 		Reason string `json:"reason"`
 	} `json:"triage"`
@@ -468,6 +515,7 @@ func readMail(call icarusCall, now time.Time) ([]feedItem, error) {
 		items = append(items, feedItem{
 			search: name + " " + address + " " + msg.Subject + " " + msg.Label + " " + msg.Kind + " " + msg.Triage.Class,
 			aside:  msg.Triage.Class == "junk",
+			open:   func(m *OS) (tea.Cmd, bool) { return m.openMail(msg, address) },
 			row: func(ink ticketInks, pal overlay.Palette, selected bool, rowBg color.Color, width int) string {
 				lead, c := "  "+name, ink.quiet
 				if msg.Unread {

@@ -46,6 +46,14 @@ fi
 "$dest" --version | head -1
 '
 
+# helpers puts the programs tuios runs by name in the host's ~/.local/bin:
+# tuios-mail-open, which the mail feed's enter runs.
+helpers() {
+	scp -q scripts/tuios-mail-open "$1:.local/bin/.tuios-mail-open.new" &&
+		ssh "$1" 'chmod 755 ~/.local/bin/.tuios-mail-open.new && mv ~/.local/bin/.tuios-mail-open.new ~/.local/bin/tuios-mail-open' ||
+		failed+=("$1 (helpers)")
+}
+
 failed=()
 for host in "${hosts[@]}"; do
 	echo "==> $host"
@@ -54,16 +62,19 @@ for host in "${hosts[@]}"; do
 		build amd64
 		cp "$out/tuios-amd64" /home/n0ko/.local/bin/.tuios.new
 		HOME=/home/n0ko XDG_CONFIG_HOME=/home/n0ko/.config bash -c "$swap" _ /home/n0ko/.local/bin/.tuios.new /home/n0ko/.local/bin/tuios || failed+=("$host")
+		install -m 755 scripts/tuios-mail-open /home/n0ko/.local/bin/tuios-mail-open
 		;;
 	lewis)
 		build amd64
 		scp -q "$out/tuios-amd64" "$host:.local/bin/.tuios.new" &&
 			ssh "$host" bash -c "'$swap'" _ '$HOME/.local/bin/.tuios.new' '$HOME/.local/bin/tuios' || failed+=("$host")
+		helpers "$host"
 		;;
 	max | m1)
 		build arm64
 		scp -q "$out/tuios-arm64" "$host:/tmp/tuios.new" &&
 			ssh "$host" bash -c "'$swap'" _ /tmp/tuios.new /usr/local/bin/tuios sudo || failed+=("$host")
+		helpers "$host"
 		;;
 	pixel)
 		git archive HEAD | ssh "$host" 'rm -rf ~/src/tuios && mkdir -p ~/src/tuios && tar -x -C ~/src/tuios' &&

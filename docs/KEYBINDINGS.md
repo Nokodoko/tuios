@@ -608,7 +608,9 @@ The launcher (`launcher`, "Run a program") is drawn the same way: the programs a
 
 With nothing typed, `space` is the picker's leader. `space` `t` lists the tickets of the icarus serve this machine's icarus client uses (`tui.hosts` in `~/.icarus/settings.json`), and `space` `g` lists the places again. The open tickets are listed, the most urgent first, and a filter finds the finished ones too. The preview is the ticket and the last messages of its room. `enter` on a ticket puts the keyboard on the prompt under the preview, `enter` there posts the line to the ticket's room, and `esc` gives the keyboard back to the list. `ctrl+r` reads the tickets again.
 
-The same leader lists what the icarus web UI shows in its calendar column, read from the same serve. They are for looking: `enter` does nothing on a row, and `ctrl+r` reads the list again.
+The same leader lists what the icarus web UI shows in its calendar column, read from the same serve. The events and the calendar are for looking: `enter` does nothing on a row. `ctrl+r` reads the list again.
+
+`enter` on a mail opens it in the mail client, in a popup over the panes. tuios runs the program `tuios-mail-open` from `PATH` as `tuios-mail-open ACCOUNT MESSAGE-ID ADDRESS SUBJECT`: the feed's account id, the Message-ID header without its angle brackets (empty when the serve does not carry one), the sender's address and the subject. `scripts/tuios-mail-open` is one for NeoMutt: it opens the account's inbox limited to that message, with the message shown. The popup closes when the program exits.
 
 | Keys | Lists | Preview |
 |---|---|---|

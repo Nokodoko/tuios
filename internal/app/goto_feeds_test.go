@@ -27,7 +27,7 @@ var feedReplies = map[string]func() []byte{
 	},
 	"/calendar/mail": func() []byte {
 		return []byte(`{"messages":[
- {"account":"a","label":"work","kind":"work","from":"Ada Lovelace <ada@example.com>","subject":"Quarterly numbers","unread":true,"triage":{"class":"keep","reason":"laya"},"date":"2026-12-18T10:00:00Z"},
+ {"account":"a","message_id":"<abc.1@x.example>","label":"work","kind":"work","from":"Ada Lovelace <ada@example.com>","subject":"Quarterly numbers","unread":true,"triage":{"class":"keep","reason":"laya"},"date":"2026-12-18T10:00:00Z"},
  {"account":"b","label":"home","kind":"personal","from":"spam@example.com","subject":"You won","unread":false,"triage":{"class":"junk","reason":"laya"},"date":"2026-12-19T10:00:00Z"}
 ]}`)
 	},

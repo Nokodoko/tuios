@@ -240,7 +240,7 @@ func (m *OS) gotoSwitch(source gotoSource) {
 	g.list.Reset()
 	g.killing = gotoRow{}
 	g.tk = gotoTicketsState{gen: g.tk.gen + 1, wantList: source == gotoTickets}
-	_, feed := feedSpecs[source]
+	_, feed := feedSpecOf(source)
 	g.feed = gotoFeedState{gen: g.feed.gen + 1, wantList: feed}
 }
 

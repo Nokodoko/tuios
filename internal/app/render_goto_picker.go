@@ -107,7 +107,8 @@ func (m *OS) gotoSearchLine(width int) string {
 		case g.source == gotoTickets:
 			words = gumTicketsPlaceholder
 		case m.gotoFeedOpen():
-			words = feedSpecs[g.source].placeholder
+			spec, _ := feedSpecOf(g.source)
+			words = spec.placeholder
 		}
 		hint := overlay.Truncate(words, room-len(gumPrompt))
 		first, size := utf8.DecodeRuneInString(hint)

@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Open NeoMutt on one message. The mail feed of the tuios picker runs this in
+# a popup when enter is pressed on a row:
+#
+#   tuios-mail-open ACCOUNT MESSAGE-ID ADDRESS SUBJECT
+#
+# ACCOUNT is the feed's account id. MESSAGE-ID is the Message-ID header
+# without its angle brackets. When it is empty the message is found by its
+# sender's ADDRESS and its SUBJECT, which can match more than one message.
+#
+# NeoMutt opens the account's inbox with the index limited to that message
+# and the message shown. q leaves the message, and q again leaves NeoMutt and
+# closes the popup. Limiting needs the inbox's headers, so a large inbox takes
+# some seconds to show the message the first time.
+set -u
+
+account=${1:-} id=${2:-} address=${3:-} subject=${4:-}
+rc=${XDG_CONFIG_HOME:-$HOME/.config}/neomutt
+
+# NeoMutt crashes at start with no locale, and a popup may have none.
+export LANG=${LANG:-en_US.UTF-8}
+
+fail() {
+	printf 'tuios-mail-open: %s\n\nPress enter to close.' "$1" >&2
+	read -r _
+	exit 1
+}
+
+command -v neomutt >/dev/null || fail "neomutt is not installed"
+
+# The feed's account ids, as NeoMutt's config names the accounts. A Gmail
+# account is a mailbox of neomuttrc, found by the name in its address; the
+# work account has a config of its own.
+gmail='' work=''
+case $account in
+cmonty614) gmail=cMonty614 ;;
+cmj) gmail=chrismontgomeryjr ;;
+ecco) work=$rc/accounts/work ;;
+*) fail "no NeoMutt account for the feed's account '$account'. Add it to $0" ;;
+esac
+
+# A pattern is a regular expression inside double quotes inside a push in
+# single quotes: its regex marks and the double quote are escaped, and a
+# single quote, which nothing can escape there, becomes any character.
+pattern() {
+	printf '%s' "$1" | sed -e 's/[][\\.*^$+?(){}|"]/\\&/g' -e "s/'/./g"
+}
+
+if [ -n "$id" ]; then
+	limit="~i \"$(pattern "$id")\""
+elif [ -n "$subject" ]; then
+	limit="~s \"$(pattern "$subject")\""
+	[ -n "$address" ] && limit="~f \"$(pattern "$address")\" $limit"
+else
+	fail "the message has no Message-ID and no subject to find it by"
+fi
+push="push '<limit>$limit<enter><display-message>'"
+
+# TUIOS_MAIL_READONLY=1 opens the mailbox read-only, so looking marks nothing
+# read: for a test of this script.
+ro=()
+[ "${TUIOS_MAIL_READONLY:-}" = 1 ] && ro=(-R)
+
+if [ -n "$gmail" ]; then
+	url=$(grep -o "imaps://[^\"]*$gmail[^\"]*/INBOX" "$rc/neomuttrc" | head -1)
+	[ -n "$url" ] || fail "neomuttrc has no INBOX mailbox for $gmail"
+	exec neomutt "${ro[@]}" -f "$url" -e "$push"
+fi
+[ -r "$work" ] || fail "$work cannot be read"
+exec neomutt "${ro[@]}" -F "$work" -e "$push"
