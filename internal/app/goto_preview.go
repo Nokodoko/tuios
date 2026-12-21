@@ -163,6 +163,24 @@ func (m *OS) gotoPreviewLines(width, rows int) []string {
 	if why != "" {
 		return []string{line(why, mute)}
 	}
+	// A pane of the attached session is drawn by this client, so its screen
+	// is read live from its emulator on every frame, as the navigator reads
+	// it: the preview follows what the pane prints while the picker is open.
+	// A pane anywhere else is the screen read once with capture-pane.
+	if pane.session == m.sidebarCurrentSessionID() && list[g.list.Cursor].host == "" {
+		heading := line(printableTitle(title), head)
+		tag := overlay.Style(bg).Foreground(pal.Success).Render("  live")
+		if ansi.StringWidth(heading)+ansi.StringWidth(tag) <= width {
+			heading += tag
+		}
+		if body, ok := m.liveScreen(pane.window, room, rows-2); ok {
+			out := []string{heading, ""}
+			for _, l := range body {
+				out = append(out, overlay.Style(bg).Render(" ")+l)
+			}
+			return out
+		}
+	}
 	out := []string{line(printableTitle(title), head), ""}
 	shot, ok := g.pv.shots[pane]
 	switch {

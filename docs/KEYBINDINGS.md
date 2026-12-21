@@ -600,7 +600,7 @@ as "New task".
 
 `Ctrl+B G` opens the go-to picker. It lists every place you can go in one list: agents, sessions, the workspaces of each session, and panes. The action is `goto_picker`. The command palette has it as "Go to: an agent, session, workspace or pane".
 
-At the screen centre, on a screen wide enough, the picker is 80% of the screen's columns and 90% of its rows: the list at the left, a preview of the place under the cursor at the right in the pane's own colours, and the filter line at the bottom.
+At the screen centre, on a screen wide enough, the picker is 80% of the screen's columns and 90% of its rows: the list at the left, a preview of the place under the cursor at the right in the pane's own colours, and the filter line at the bottom. A pane of the session you are attached to is previewed live, marked `live`: the preview follows what it prints while the picker is open. A pane of another session or machine is the screen read once when the cursor reaches it.
 
 The picker is drawn as the `ics` shell picker is with gum: an italic title in cyan and no frame, a `> ` prompt, `>` on the cursor row, the characters a filter matched in the same cyan, and the text in off-white.
 

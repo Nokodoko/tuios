@@ -782,6 +782,33 @@ func (m *OS) navigatorPreviewPane(r navRow, width int, pal overlay.Palette) stri
 	return navSpans(width, left, right, k)
 }
 
+// liveScreen is the screen of the pane with id, as this client's emulator
+// holds it now: its last rows lines with text, each width cells on the
+// pane's own ground. It reports false for a pane this client does not draw,
+// and for one whose emulator is busy. The lock is not waited for: a pane
+// flooding output holds it, and the frame that waits is the one carrying the
+// keystrokes.
+func (m *OS) liveScreen(id string, width, rows int) ([]string, bool) {
+	i := m.windowIndexByID(id)
+	if i < 0 || rows <= 0 || width <= 0 {
+		return nil, false
+	}
+	w := m.Windows[i]
+	if w.Terminal == nil || !w.TryRLockIO() {
+		return nil, false
+	}
+	body := pipCells(w.Terminal, width, min(rows, w.Terminal.Height()))
+	w.RUnlockIO()
+	lines := strings.Split(body, "\n")
+	for len(lines) > 0 && strings.TrimSpace(ansi.Strip(lines[len(lines)-1])) == "" {
+		lines = lines[:len(lines)-1]
+	}
+	for i, l := range lines {
+		lines[i] = navScreenLine(l, width)
+	}
+	return lines, true
+}
+
 // navigatorScreen is the pane's screen for the preview, rows lines of width
 // cells at most, each on the pane's own ground: read live from this client's
 // emulator for a pane it draws, else the styled text the load read.
@@ -790,23 +817,10 @@ func (m *OS) navigatorScreen(s *navSession, p *navPane, width, rows int) []strin
 		return nil
 	}
 	if s.Current {
-		if i := m.windowIndexByID(p.ID); i >= 0 {
-			w := m.Windows[i]
-			// The lock is not waited for: a pane flooding output holds it,
-			// and the frame that waits is the one carrying the keystrokes.
-			// The text read when the navigator opened stands in.
-			if w.Terminal != nil && w.TryRLockIO() {
-				body := pipCells(w.Terminal, width, min(rows, w.Terminal.Height()))
-				w.RUnlockIO()
-				lines := strings.Split(body, "\n")
-				for len(lines) > 0 && strings.TrimSpace(ansi.Strip(lines[len(lines)-1])) == "" {
-					lines = lines[:len(lines)-1]
-				}
-				for i, l := range lines {
-					lines[i] = navScreenLine(l, width)
-				}
-				return lines
-			}
+		// The text read when the navigator opened stands in when the live
+		// screen cannot be read.
+		if lines, ok := m.liveScreen(p.ID, width, rows); ok {
+			return lines
 		}
 	}
 	text := p.Styled
