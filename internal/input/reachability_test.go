@@ -481,6 +481,7 @@ var actionsWithNoDefaultBinding = map[string]string{
 	// Bound by hand: the menu opens on its own after the leader's wait, and
 	// this shows it with no wait for a config that binds a key to it.
 	"prefix_whichkey": "a key the user binds under the leader",
+	"youtube_picker":  "a key the user binds under the leader",
 	// Context menu rows. The menu hands them to the same dispatcher.
 	"clear_selection":   "context menu row",
 	"kill_session":      "context menu row",

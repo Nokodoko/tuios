@@ -145,6 +145,9 @@ type gotoPickerState struct {
 	tk     gotoTicketsState
 	feed   gotoFeedState
 	icarus icarusCall
+	// yt is what the YouTube feeds read, kept while the picker is closed.
+	// See goto_youtube.go.
+	yt youtubeState
 
 	here   gotoPlace
 	recent []gotoPlace

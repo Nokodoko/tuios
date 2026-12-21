@@ -101,6 +101,8 @@ func (m *OS) gotoSearchLine(width int) string {
 	if g.list.Query.String() == "" {
 		words := gumPlacesPlaceholder
 		switch {
+		case g.leader && youtubeSource(g.source):
+			words = gumYouTubeLeaderPrompt
 		case g.leader:
 			// Space was pressed: the line says what the next key picks.
 			words = gumLeaderPrompt

@@ -11,6 +11,12 @@ func handleGotoPicker(_ tea.KeyPressMsg, o *app.OS) (*app.OS, tea.Cmd) {
 	return o, nil
 }
 
+// handleYouTubePicker is the youtube_picker action.
+func handleYouTubePicker(_ tea.KeyPressMsg, o *app.OS) (*app.OS, tea.Cmd) {
+	o.OpenYouTubePicker()
+	return o, nil
+}
+
 // handleGotoPickerInput takes a key while the go-to picker is up, through the
 // list picker's keys (see app/list_picker.go), with its row actions read
 // first.

@@ -307,6 +307,12 @@ func (m *OS) gotoRawKey(key string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			return m.OpenLauncher(), true
 		case "g":
 			m.gotoSwitch(gotoPlaces)
+		case "y":
+			m.gotoSwitch(gotoYouTube)
+		case "s":
+			m.gotoSwitch(gotoYouTubeSearch)
+		case "d":
+			m.gotoSwitch(gotoYouTubeDownload)
 		}
 		return nil, true
 	}
@@ -315,6 +321,11 @@ func (m *OS) gotoRawKey(key string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return nil, true
 	}
 	if m.gotoFeedOpen() {
+		if youtubeSource(g.source) {
+			if cmd, ok := m.youtubeKey(key); ok {
+				return cmd, true
+			}
+		}
 		// A feed is read to look at: its keys are the refresh, and the
 		// places' row keys do nothing on it.
 		switch key {

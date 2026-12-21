@@ -32,9 +32,11 @@ const (
 	gumTicketsPlaceholder = "Search tickets..."
 	// The picker's leader and what the key after it lists, as a hint and as
 	// the filter line says it once space is pressed.
-	gumLeaderKeys   = "space t e m c l g"
-	gumLeaderWords  = "tickets events mail calendar launcher go to"
-	gumLeaderPrompt = "t tickets   e events   m mail   c calendar   l launcher   g go to"
+	gumLeaderKeys   = "space t e m c y l g"
+	gumLeaderWords  = "tickets events mail calendar youtube launcher go to"
+	gumLeaderPrompt = "t tickets   e events   m mail   c calendar   y youtube   l launcher   g go to"
+	// On a YouTube feed the leader's prompt names the YouTube feeds first.
+	gumYouTubeLeaderPrompt = "y for you   s search   d download   g go to   t tickets   m mail"
 )
 
 // gumFramed says the picker draws the look's thin frame. Without it the

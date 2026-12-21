@@ -55,6 +55,8 @@ type feedItem struct {
 	// open is what enter does on the row, nil for a row that is only read.
 	// It reports whether it did something, for the picker to close on.
 	open func(m *OS) (tea.Cmd, bool)
+	// video is the YouTube video the row is, nil on the other feeds.
+	video *ytVideo
 }
 
 // gotoFeedState is a feed while the picker lists it.
@@ -71,6 +73,8 @@ type gotoFeedState struct {
 	filtered    []int
 	filteredFor string
 	built       bool
+	// searched is the query a searching feed's items were read for.
+	searched string
 }
 
 // GotoFeedMsg is a feed as the serve gave it.
@@ -88,6 +92,20 @@ type feedSpec struct {
 	// rows are only read.
 	enter string
 	read  func(call icarusCall, now time.Time) ([]feedItem, error)
+	// reader, when set, is read's place for a feed that is not the serve's:
+	// on the update loop it takes what the read needs, and the function it
+	// returns runs off it.
+	reader func(m *OS) func(now time.Time) ([]feedItem, error)
+	// search says the query is not a filter but what enter reads the feed
+	// for, as a search engine's box is.
+	search bool
+	// titleOf, when set, is the title as it stands now.
+	titleOf func(m *OS) string
+	// wanted, when set, is a read a frame of the feed asked for beyond the
+	// listing, such as a preview's.
+	wanted func(m *OS) tea.Cmd
+	// hints are the feed's own keys, for the footer.
+	hints []overlay.Hint
 }
 
 // feedSpecOf is the feed a source names, and whether it names one. It is a
@@ -112,6 +130,9 @@ func feedSpecOf(source gotoSource) (feedSpec, bool) {
 			none: "No days", noneOpen: "No days",
 			read: readCalendar,
 		},
+		gotoYouTube:         youtubeFeedSpec(gotoYouTube),
+		gotoYouTubeSearch:   youtubeFeedSpec(gotoYouTubeSearch),
+		gotoYouTubeDownload: youtubeFeedSpec(gotoYouTubeDownload),
 	}[source]
 	return spec, ok
 }
@@ -128,6 +149,9 @@ func (m *OS) gotoFeedRows() []int {
 	g := &m.gotoPicker
 	f := &g.feed
 	query := strings.TrimSpace(g.list.Query.String())
+	if spec, _ := feedSpecOf(g.source); spec.search {
+		query = ""
+	}
 	if f.built && f.filteredFor == query {
 		return f.filtered
 	}
@@ -161,15 +185,30 @@ func (m *OS) gotoFeedWanted() tea.Cmd {
 	g := &m.gotoPicker
 	f := &g.feed
 	spec, ok := feedSpecOf(g.source)
-	if !g.open || !ok || !f.wantList || f.loading {
+	if !g.open || !ok {
 		return nil
 	}
+	var more tea.Cmd
+	if spec.wanted != nil {
+		more = spec.wanted(m)
+	}
+	if !f.wantList || f.loading {
+		return more
+	}
 	f.wantList, f.loading = false, true
-	call, gen, source := m.icarusCaller(), f.gen, g.source
-	return func() tea.Msg {
-		items, err := spec.read(call, time.Now())
+	gen, source := f.gen, g.source
+	read := func(now time.Time) ([]feedItem, error) { return nil, nil }
+	if spec.reader != nil {
+		read = spec.reader(m)
+	} else {
+		call := m.icarusCaller()
+		read = func(now time.Time) ([]feedItem, error) { return spec.read(call, now) }
+	}
+	list := func() tea.Msg {
+		items, err := read(time.Now())
 		return GotoFeedMsg{Gen: gen, Source: source, Items: items, Err: err}
 	}
+	return tea.Batch(list, more)
 }
 
 // applyGotoFeed takes a feed for the listing that asked for it. A reply to a
@@ -186,6 +225,7 @@ func (m *OS) applyGotoFeed(msg GotoFeedMsg) {
 		return
 	}
 	f.items = msg.Items
+	m.noteYouTubeList(msg.Source, msg.Items)
 	g.list.Refiltered(0)
 }
 
@@ -202,14 +242,24 @@ func (m *OS) renderGotoFeed() (string, overlay.Geometry, []overlayRowHit) {
 	switch {
 	case f.err != "":
 		empty = "Could not read it: " + f.err
+	case spec.search && strings.TrimSpace(g.list.Query.String()) != f.searched:
+		empty = "enter searches for '" + strings.TrimSpace(g.list.Query.String()) + "'"
+	case spec.search && f.searched != "":
+		empty = "Nothing found for '" + f.searched + "'"
+	case spec.search:
+		empty = spec.none
 	case strings.TrimSpace(g.list.Query.String()) != "":
 		empty = "Nothing matches '" + g.list.Query.String() + "'"
 	case len(f.items) > 0:
 		empty = spec.noneOpen
 	}
+	title := spec.title
+	if spec.titleOf != nil {
+		title = spec.titleOf(m)
+	}
 	width, preview := m.gotoLayout()
 	return m.renderListOverlay(listOverlay{
-		Title:        spec.title,
+		Title:        title,
 		Width:        width,
 		MaxVisible:   visible,
 		Search:       true,
@@ -234,11 +284,11 @@ func (m *OS) renderGotoFeed() (string, overlay.Geometry, []overlayRowHit) {
 // feedHints is a feed's footer: what enter does when it does something, the
 // refresh, the leader and the way out.
 func feedHints(spec feedSpec) []overlay.Hint {
-	hints := []overlay.Hint{
-		{Key: "ctrl+r", Label: "refresh"},
-		{Key: gumLeaderKeys, Label: gumLeaderWords},
-		{Key: "esc", Label: "close"},
-	}
+	hints := append(slices.Clone(spec.hints),
+		overlay.Hint{Key: "ctrl+r", Label: "refresh"},
+		overlay.Hint{Key: gumLeaderKeys, Label: gumLeaderWords},
+		overlay.Hint{Key: "esc", Label: "close"},
+	)
 	if spec.enter != "" {
 		hints = append([]overlay.Hint{{Key: overlay.EnterGlyph, Label: spec.enter}}, hints...)
 	}
@@ -249,6 +299,17 @@ func feedHints(spec feedSpec) []overlay.Hint {
 // has one, and then the picker closes.
 func (m *OS) gotoFeedAccept() {
 	g := &m.gotoPicker
+	if spec, _ := feedSpecOf(g.source); spec.search {
+		// A query not yet searched for is searched for; enter on the rows
+		// of the one that was is the row's own action.
+		if query := strings.TrimSpace(g.list.Query.String()); query != "" && query != g.feed.searched {
+			f := &g.feed
+			f.searched, f.wantList, f.loaded = query, true, false
+			f.gen++
+			f.loading = false
+			return
+		}
+	}
 	list := m.gotoFeedRows()
 	if g.list.Cursor < 0 || g.list.Cursor >= len(list) {
 		return

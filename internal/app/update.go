@@ -2804,6 +2804,10 @@ func (m *OS) handleMsg(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		m.applyGotoFeed(msg)
 		return m, nil
 
+	case YouTubeDetailMsg, YouTubeThumbMsg, YouTubeDownloadedMsg:
+		m.applyYouTubeMsg(msg)
+		return m, nil
+
 	case NavigatorLoadedMsg:
 		m.ApplyNavigatorLoaded(msg)
 		return m, nil

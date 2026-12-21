@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# The YouTube side of the tuios picker. tuios runs it by name from PATH and
+# knows nothing of yt-dlp, mpv or chafa itself:
+#
+#   tuios-youtube foryou COUNT           the For You feed, one JSON line a video
+#   tuios-youtube search COUNT QUERY     a search, one JSON line a video
+#   tuios-youtube info URL               one video's full JSON (description, dates)
+#   tuios-youtube thumb URL COLS ROWS    a thumbnail drawn in text by chafa
+#   tuios-youtube play URL TITLE         stream the video in mpv
+#   tuios-youtube download URL           save the video with yt-dlp
+#
+# The JSON lines are yt-dlp's own (--flat-playlist -j). The For You feed is
+# the account's home page, so it needs the browser's YouTube login:
+# TUIOS_YOUTUBE_COOKIES is yt-dlp's --cookies-from-browser value, by default
+# the qutebrowser profile when there is one. Only For You is read logged in:
+# with the login, YouTube's format challenge fails and a video's formats go
+# missing, so info and download read it as a guest. A download lands in
+# TUIOS_YOUTUBE_DIR, ~/Videos/YouTube by default.
+set -u
+
+cookies=${TUIOS_YOUTUBE_COOKIES:-}
+qute=${XDG_DATA_HOME:-$HOME/.local/share}/qutebrowser/webengine
+if [[ -z $cookies && -f $qute/Cookies ]]; then
+	cookies=chromium:$qute
+fi
+
+ytdlp() {
+	yt-dlp --no-update --no-warnings "$@"
+}
+
+cmd=${1:-}
+shift || true
+case $cmd in
+foryou)
+	login=()
+	[[ -n $cookies ]] && login=(--cookies-from-browser "$cookies")
+	ytdlp "${login[@]}" --flat-playlist --playlist-end "${1:-40}" -j ':ytrec' 2>/dev/null
+	;;
+search)
+	count=${1:-30}
+	shift || true
+	ytdlp --flat-playlist -j "ytsearch$count:$*" 2>/dev/null
+	;;
+info)
+	ytdlp --ignore-no-formats-error -j --skip-download -- "$1" 2>/dev/null
+	;;
+thumb)
+	url=$1 cols=${2:-40} rows=${3:-12}
+	tmp=$(mktemp) || exit 1
+	trap 'rm -f "$tmp"' EXIT
+	curl -fsSL --max-time 10 -o "$tmp" -- "$url" || exit 1
+	chafa --format symbols --polite on --animate off --size "${cols}x${rows}" "$tmp"
+	;;
+play)
+	url=$1 title=${2:-}
+	# A daemon started outside the desktop has no display in its panes; the
+	# desktop's Wayland socket is still there to open mpv's window on.
+	if [[ -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} ]]; then
+		for s in "${XDG_RUNTIME_DIR:-/run/user/$UID}"/wayland-[0-9]; do
+			[[ -S $s ]] && export WAYLAND_DISPLAY=${s##*/} && break
+		done
+	fi
+	# The pane's title follows what mpv plays.
+	printf '\033]2;%s\007' "${title:-YouTube}"
+	exec mpv --force-window=immediate --term-title='${media-title}' \
+		--term-playing-msg='Playing: ${media-title}' -- "$url"
+	;;
+download)
+	dir=${TUIOS_YOUTUBE_DIR:-$HOME/Videos/YouTube}
+	mkdir -p "$dir" || exit 1
+	ytdlp --quiet --no-progress --no-simulate --print after_move:filepath \
+		-o "$dir/%(title)s [%(id)s].%(ext)s" -- "$1"
+	;;
+*)
+	echo "usage: tuios-youtube foryou|search|info|thumb|play|download ..." >&2
+	exit 2
+	;;
+esac

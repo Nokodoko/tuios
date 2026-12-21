@@ -47,11 +47,15 @@ fi
 '
 
 # helpers puts the programs tuios runs by name in the host's ~/.local/bin:
-# tuios-mail-open, which the mail feed's enter runs.
+# tuios-mail-open, which the mail feed's enter runs, and tuios-youtube, which
+# the YouTube feeds run.
 helpers() {
-	scp -q scripts/tuios-mail-open "$1:.local/bin/.tuios-mail-open.new" &&
-		ssh "$1" 'chmod 755 ~/.local/bin/.tuios-mail-open.new && mv ~/.local/bin/.tuios-mail-open.new ~/.local/bin/tuios-mail-open' ||
-		failed+=("$1 (helpers)")
+	local h
+	for h in tuios-mail-open tuios-youtube; do
+		scp -q "scripts/$h" "$1:.local/bin/.$h.new" &&
+			ssh "$1" "chmod 755 ~/.local/bin/.$h.new && mv ~/.local/bin/.$h.new ~/.local/bin/$h" ||
+			failed+=("$1 ($h)")
+	done
 }
 
 failed=()
@@ -63,6 +67,7 @@ for host in "${hosts[@]}"; do
 		cp "$out/tuios-amd64" /home/n0ko/.local/bin/.tuios.new
 		HOME=/home/n0ko XDG_CONFIG_HOME=/home/n0ko/.config bash -c "$swap" _ /home/n0ko/.local/bin/.tuios.new /home/n0ko/.local/bin/tuios || failed+=("$host")
 		install -m 755 scripts/tuios-mail-open /home/n0ko/.local/bin/tuios-mail-open
+		install -m 755 scripts/tuios-youtube /home/n0ko/.local/bin/tuios-youtube
 		;;
 	lewis)
 		build amd64

@@ -618,6 +618,33 @@ The same leader lists what the icarus web UI shows in its calendar column, read 
 | `space` `m` | The mail of the combined inbox, newest first. What the serve triaged as junk is left out until a filter asks | The envelope: sender, account, date, whether it is read, and the triage |
 | `space` `c` | The days from today, six weeks of them, each with its first event | The month with the day marked, what is on that day, and the open todos |
 
+#### YouTube
+
+The `youtube_picker` action opens the picker on YouTube's For You feed. It has no default key; bind it under the leader, for example `youtube_picker = ["y"]` in `[keybindings.prefix_mode]`. `space` `y` in the picker lists the same feed. Once a YouTube feed is listed, the leader's prompt names the YouTube keys first:
+
+| Keys | Lists | `enter` |
+|---|---|---|
+| `space` `y` | For You, the account's home page | Plays the video |
+| `space` `s` | A search. What is typed is the search, not a filter: `enter` searches for it, and `enter` again on a row plays it | Plays the video |
+| `space` `d` | The videos of the last For You or search listing | Downloads the video |
+
+The title says which feed is listed and what a search was for, such as `YouTube · Search · lofi`. The preview is the video's thumbnail, drawn in text, its title, channel, length, views, upload date and likes, and its description. `ctrl+d` on any video downloads it and leaves the picker open. A notice says where the file went.
+
+A video plays in mpv. The picker closes and a popup over the panes, titled with the video's title, shows mpv's status line while mpv's own window shows the video. The popup closes when mpv exits.
+
+tuios runs the program `tuios-youtube` from `PATH` for all of it. `scripts/tuios-youtube` is one, built on yt-dlp, chafa and mpv:
+
+```
+tuios-youtube foryou COUNT          the For You feed, one yt-dlp JSON line a video
+tuios-youtube search COUNT QUERY    a search, the same way
+tuios-youtube info URL              one video's yt-dlp JSON
+tuios-youtube thumb URL COLS ROWS   the thumbnail as text
+tuios-youtube play URL TITLE        play in mpv
+tuios-youtube download URL          download; prints the file's path
+```
+
+For You needs the browser's YouTube login. `TUIOS_YOUTUBE_COOKIES` is the yt-dlp `--cookies-from-browser` value. Without it, the script uses the qutebrowser profile when there is one. Downloads go to `TUIOS_YOUTUBE_DIR`, which is `~/Videos/YouTube` when unset.
+
 Each row starts with its kind, then says where the place is:
 
 ```

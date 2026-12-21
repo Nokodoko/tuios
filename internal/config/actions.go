@@ -515,6 +515,7 @@ var actionTable = [...]ActionSpec{
 	{Name: "prefix_workspace_switcher", Desc: "Go to a workspace of this session"},
 	{Name: "choose_tree", Desc: "Find a pane in every session and go to it"},
 	{Name: "goto_picker", Desc: "Go to an agent, session, workspace or pane"},
+	{Name: "youtube_picker", Desc: "Pick a YouTube video to play or download"},
 	{Name: "new_worktree", Desc: "Make a worktree session in the focused pane's repository"},
 	{Name: "prefix_layout", Desc: "Enter layout prefix"},
 
