@@ -610,7 +610,7 @@ With nothing typed, `space` is the picker's leader. `space` `t` lists the ticket
 
 The same leader lists what the icarus web UI shows in its calendar column, read from the same serve. The events and the calendar are for looking: `enter` does nothing on a row. `ctrl+r` reads the list again.
 
-`enter` on a mail opens it in the mail client, in a popup over the panes. tuios runs the program `tuios-mail-open` from `PATH` as `tuios-mail-open ACCOUNT MESSAGE-ID ADDRESS SUBJECT`: the feed's account id, the Message-ID header without its angle brackets (empty when the serve does not carry one), the sender's address and the subject. `scripts/tuios-mail-open` is one for NeoMutt: it opens the account's inbox limited to that message, with the message shown. The popup closes when the program exits.
+`enter` on a mail opens it in the mail client, in a popup over the panes. tuios runs the program `tuios-mail-open` from `PATH` as `tuios-mail-open ACCOUNT MESSAGE-ID ADDRESS SUBJECT`: the feed's account id, the Message-ID header without its angle brackets (empty when the serve does not carry one), the sender's address and the subject. `scripts/tuios-mail-open` is one for NeoMutt. For a Gmail account it opens the account's inbox over IMAP limited to that message, with the message shown. For the work account, which has Graph access but no IMAP, it fetches the whole message over Graph with `ms-mail`, opens NeoMutt read-only on that one message, marks it read when NeoMutt closes, and deletes the copy. The popup closes when the program exits.
 
 | Keys | Lists | Preview |
 |---|---|---|

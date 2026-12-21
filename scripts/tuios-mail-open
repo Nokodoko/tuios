@@ -8,10 +8,19 @@
 # without its angle brackets. When it is empty the message is found by its
 # sender's ADDRESS and its SUBJECT, which can match more than one message.
 #
-# NeoMutt opens the account's inbox with the index limited to that message
-# and the message shown. q leaves the message, and q again leaves NeoMutt and
-# closes the popup. Limiting needs the inbox's headers, so a large inbox takes
-# some seconds to show the message the first time.
+# A Gmail message: NeoMutt opens the account's inbox over IMAP with the index
+# limited to that message and the message shown. q leaves the message, and q
+# again leaves NeoMutt and closes the popup. Limiting needs the inbox's
+# headers, so a large inbox takes some seconds to show the message the first
+# time.
+#
+# A work message: Microsoft gives the work login no IMAP access, only Graph,
+# so the message is fetched whole over Graph with ms-mail (the raw MIME, its
+# attachments with it) into a mailbox of its own, and NeoMutt opens that,
+# read-only, with the user's own colours and keys. It is reading only: a
+# reply cannot be sent from it. The message is marked read in the mailbox once
+# NeoMutt closes, as opening it in a client would. The copy is deleted then.
+# TUIOS_MS_MAIL names ms-mail when it is not in its usual place.
 set -u
 
 account=${1:-} id=${2:-} address=${3:-} subject=${4:-}
@@ -35,7 +44,7 @@ gmail='' work=''
 case $account in
 cmonty614) gmail=cMonty614 ;;
 cmj) gmail=chrismontgomeryjr ;;
-ecco) work=$rc/accounts/work ;;
+ecco) work=yes ;;
 *) fail "no NeoMutt account for the feed's account '$account'. Add it to $0" ;;
 esac
 
@@ -45,6 +54,48 @@ esac
 pattern() {
 	printf '%s' "$1" | sed -e 's/[][\\.*^$+?(){}|"]/\\&/g' -e "s/'/./g"
 }
+
+# TUIOS_MAIL_READONLY=1 opens the mailbox read-only, so looking marks nothing
+# read: for a test of this script.
+ro=()
+[ "${TUIOS_MAIL_READONLY:-}" = 1 ] && ro=(-R)
+
+if [ -n "$work" ]; then
+	ms=${TUIOS_MS_MAIL:-$HOME/icarus_projects/administrator/email/ms-mail}
+	[ -x "$ms" ] || fail "ms-mail is not at $ms. Set TUIOS_MS_MAIL"
+	command -v jq >/dev/null || fail "jq is not installed"
+	[ -n "$id" ] || fail "the work message has no Message-ID to find it by"
+	enc() { jq -rn --arg v "$1" '$v|@uri'; }
+	printf 'Fetching the message from Microsoft 365...\n'
+	# Graph stores the id with its angle brackets, which tuios takes off. The
+	# id is a string literal of the filter: a single quote in it is doubled.
+	quote="'"
+	filter="internetMessageId eq '<${id//$quote/$quote$quote}>'"
+	gid=$("$ms" raw /me/messages --query "\$filter=$(enc "$filter")&\$select=id&\$top=1" 2>/dev/null | jq -r '.value[0].id // empty')
+	[ -n "$gid" ] || fail "Microsoft 365 has no message with Message-ID <$id>, or ms-mail could not log in. Try: ms-token --check"
+	box=$(mktemp -d "${TMPDIR:-/tmp}/tuios-mail.XXXXXX") || fail "no temporary directory"
+	trap 'rm -rf "$box"' EXIT
+	mkdir -p "$box/cur" "$box/new" "$box/tmp"
+	"$ms" raw "/me/messages/$(enc "$gid")/\$value" >"$box/cur/1.work:2,S" 2>"$box/err" ||
+		fail "the message could not be fetched: $(head -c 200 "$box/err")"
+	[ -s "$box/cur/1.work:2,S" ] || fail "Microsoft 365 returned an empty message"
+	# Graph sends the message with CRLF line ends, which a mailbox file does
+	# not use: NeoMutt would show each CR as ^M.
+	sed -i 's/\r$//' "$box/cur/1.work:2,S"
+	rm -f "$box/err"
+	# The user's colours, keys and settings, with no account: the copy is the
+	# only mailbox, so nothing reaches for IMAP and the sidebar is off.
+	printf '%s\n' \
+		"source $rc/utils/settings" "source $rc/utils/colors" "source $rc/utils/mappings" \
+		'set sidebar_visible = no' 'set mail_check = 0' 'unmailboxes *' \
+		"set folder = \"$box\"" "set spoolfile = \"$box\"" "set mbox = \"$box\"" \
+		'set record = ""' 'set postponed = ""' >"$box/rc"
+	neomutt -R -F "$box/rc" -f "$box" -e "push '<display-message>'"
+	if [ "${TUIOS_MAIL_READONLY:-}" != 1 ]; then
+		"$ms" mark-read "$gid" >/dev/null 2>&1 || true
+	fi
+	exit 0
+fi
 
 if [ -n "$id" ]; then
 	limit="~i \"$(pattern "$id")\""
@@ -56,15 +107,6 @@ else
 fi
 push="push '<limit>$limit<enter><display-message>'"
 
-# TUIOS_MAIL_READONLY=1 opens the mailbox read-only, so looking marks nothing
-# read: for a test of this script.
-ro=()
-[ "${TUIOS_MAIL_READONLY:-}" = 1 ] && ro=(-R)
-
-if [ -n "$gmail" ]; then
-	url=$(grep -o "imaps://[^\"]*$gmail[^\"]*/INBOX" "$rc/neomuttrc" | head -1)
-	[ -n "$url" ] || fail "neomuttrc has no INBOX mailbox for $gmail"
-	exec neomutt "${ro[@]}" -f "$url" -e "$push"
-fi
-[ -r "$work" ] || fail "$work cannot be read"
-exec neomutt "${ro[@]}" -F "$work" -e "$push"
+url=$(grep -o "imaps://[^\"]*$gmail[^\"]*/INBOX" "$rc/neomuttrc" | head -1)
+[ -n "$url" ] || fail "neomuttrc has no INBOX mailbox for $gmail"
+exec neomutt "${ro[@]}" -f "$url" -e "$push"
