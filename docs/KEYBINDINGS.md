@@ -628,7 +628,9 @@ The `youtube_picker` action opens the picker on YouTube's For You feed. It has n
 | `space` `s` | A search. What is typed is the search, not a filter: `enter` searches for it, and `enter` again on a row plays it | Plays the video |
 | `space` `d` | The videos of the last For You or search listing | Downloads the video |
 
-The title says which feed is listed and what a search was for, such as `YouTube · Search · lofi`. The preview is the video's thumbnail, drawn in text, its title, channel, length, views, upload date and likes, and its description. `ctrl+d` on any video downloads it and leaves the picker open. A notice says where the file went.
+The title says which feed is listed and what a search was for, such as `YouTube · Search · lofi`. The preview is the video's thumbnail, its title, channel, length, views, upload date and likes, and its description. `ctrl+d` on any video downloads it and leaves the picker open. A notice says where the file went.
+
+The thumbnail is the picture itself on a terminal that draws kitty Unicode placeholders (kitty, Ghostty, WezTerm and rio, by `appearance.kitty_placeholders`): tuios reads its JPEG and sends it over the kitty graphics protocol, and frees it when the picker closes. On any other terminal the helper draws it as text with chafa.
 
 A video plays in mpv. The picker closes and a popup over the panes, titled with the video's title, shows mpv's status line while mpv's own window shows the video. The popup closes when mpv exits.
 

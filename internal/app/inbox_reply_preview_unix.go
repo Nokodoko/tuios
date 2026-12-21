@@ -66,6 +66,7 @@ func (m *OS) flushReplyPreviewForFrame() {
 	}
 	want = m.threadImagePlacements(want)
 	want = m.kbPreviewPlacements(want)
+	want = m.youtubePlacements(want)
 	if m.previewResizing() {
 		want = nil
 	}

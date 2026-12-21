@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"image/color"
+	"io"
+	"net/http"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -11,6 +13,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/Gaurav-Gosain/tuios/internal/composer"
 	"github.com/Gaurav-Gosain/tuios/internal/overlay"
 )
 
@@ -26,8 +29,11 @@ import (
 //
 // Enter on a video of For You or a search streams it in mpv, in a popup over
 // the panes whose title is the video's, and ctrl+d on any video saves it
-// while the picker stays. The preview is the video's thumbnail, drawn in
-// text, over its title, its facts and its description.
+// while the picker stays. The preview is the video's thumbnail over its
+// title, its facts and its description. On a host that draws kitty Unicode
+// placeholders the thumbnail is the picture itself, through the reply
+// previews' pipeline (thread_image_placeholder.go); elsewhere it is drawn in
+// text by the helper.
 //
 // tuios knows nothing of YouTube itself. It runs youtubeHelper from PATH,
 // which reads the feeds and the videos with yt-dlp, draws a thumbnail with
@@ -59,7 +65,22 @@ var (
 	youtubeRun        = func(path string, args ...string) ([]byte, error) {
 		return exec.Command(path, args...).Output()
 	}
+	youtubeFetch = fetchThumbnail
 )
+
+// fetchThumbnail reads a thumbnail's bytes, at most composer.MaxImageBytes.
+func fetchThumbnail(url string) ([]byte, error) {
+	client := http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, errors.New("the thumbnail answered " + resp.Status)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, composer.MaxImageBytes+1))
+}
 
 // errNoYouTubeHelper is the read of a feed with no helper to run.
 var errNoYouTubeHelper = errors.New("no " + youtubeHelper + " on PATH; docs/KEYBINDINGS.md says what it is")
@@ -89,17 +110,19 @@ func (v ytVideo) watchURL() string {
 	return "https://www.youtube.com/watch?v=" + v.ID
 }
 
-// thumbURL is the smallest thumbnail at least 320 wide, or YouTube's own
-// when the listing named none.
+// thumbURL is the largest JPEG thumbnail the listing names, or YouTube's
+// own when it names none. WebP is passed over: the picture path cannot
+// decode it.
 func (v ytVideo) thumbURL() string {
 	best, bestWidth := "", 0
 	for _, t := range v.Thumbnails {
-		if t.Width >= 320 && (best == "" || t.Width < bestWidth) {
+		path, _, _ := strings.Cut(t.URL, "?")
+		if !strings.HasSuffix(path, ".jpg") {
+			continue
+		}
+		if best == "" || t.Width > bestWidth {
 			best, bestWidth = t.URL, t.Width
 		}
-	}
-	if best == "" && len(v.Thumbnails) > 0 {
-		best = v.Thumbnails[len(v.Thumbnails)-1].URL
 	}
 	if best == "" {
 		best = "https://i.ytimg.com/vi/" + v.ID + "/hqdefault.jpg"
@@ -157,12 +180,22 @@ type ytThumb struct {
 	lines      []string
 }
 
+// ytPicture is a thumbnail as a picture for the host to draw, and the
+// placeholder rows that name it at the box the preview last drew it in.
+type ytPicture struct {
+	loading, failed bool
+	img             *composer.Image
+	key             previewKey
+	lines           []string
+}
+
 // youtubeState is what the YouTube feeds have read: the last listing, and
-// each video's details and thumbnail by its id.
+// each video's details, thumbnail and picture by its id.
 type youtubeState struct {
 	last    []ytVideo
 	details map[string]*ytDetail
 	thumbs  map[string]*ytThumb
+	pics    map[string]*ytPicture
 }
 
 // YouTubeDetailMsg is a video's details as its page gave them.
@@ -177,6 +210,13 @@ type YouTubeThumbMsg struct {
 	Cols, Rows int
 	Lines      []string
 	Err        error
+}
+
+// YouTubeImageMsg is a thumbnail read as a picture.
+type YouTubeImageMsg struct {
+	ID  string
+	Img *composer.Image
+	Err error
 }
 
 // YouTubeDownloadedMsg is a download that ended.
@@ -345,7 +385,16 @@ func youtubeItems(st *youtubeState, videos []ytVideo, download bool) []feedItem 
 // description.
 func youtubePreview(st *youtubeState, v ytVideo, ink ticketInks, pal overlay.Palette, bg color.Color, width, rows int) []string {
 	p := newFeedPen(bg, width)
+	pic := st.pics[v.ID]
 	switch t := st.thumbs[v.ID]; {
+	case pic != nil && len(pic.lines) > 0:
+		for _, l := range pic.lines {
+			p.lines = append(p.lines, overlay.Style(bg).Render(" ")+l)
+		}
+	case pic != nil && pic.failed:
+		p.put(p.span("No thumbnail", ink.quiet, false))
+	case pic != nil:
+		p.put(p.span("Reading the thumbnail...", ink.quiet, false))
 	case t != nil && len(t.lines) > 0:
 		for _, l := range t.lines {
 			p.lines = append(p.lines, overlay.Style(bg).Render(" ")+navScreenLine(l, p.room))
@@ -443,7 +492,7 @@ func (m *OS) youtubeWanted() tea.Cmd {
 	}
 	st := &g.yt
 	if st.details == nil {
-		st.details, st.thumbs = map[string]*ytDetail{}, map[string]*ytThumb{}
+		st.details, st.thumbs, st.pics = map[string]*ytDetail{}, map[string]*ytThumb{}, map[string]*ytPicture{}
 	}
 	var cmds []tea.Cmd
 	if st.details[v.ID] == nil {
@@ -455,6 +504,9 @@ func (m *OS) youtubeWanted() tea.Cmd {
 		})
 	}
 	cols, height := m.youtubeThumbSize(preview)
+	if m.threadPlaceholders() {
+		return tea.Batch(append(cmds, m.youtubePictureWanted(st, v, cols, height))...)
+	}
 	if t := st.thumbs[v.ID]; t == nil || (!t.loading && !t.failed && (t.cols != cols || t.rows != height)) {
 		st.thumbs[v.ID] = &ytThumb{cols: cols, rows: height, loading: true}
 		if t != nil {
@@ -471,6 +523,69 @@ func (m *OS) youtubeWanted() tea.Cmd {
 		})
 	}
 	return tea.Batch(cmds...)
+}
+
+// youtubePictureWanted reads v's thumbnail as a picture, fits it to a box
+// of at most cols by rows cells, and has the picture prepared for that box.
+// The placeholder rows are made here, so the preview that draws them and
+// youtubePlacements that sends their picture agree on its key.
+func (m *OS) youtubePictureWanted(st *youtubeState, v *ytVideo, cols, rows int) tea.Cmd {
+	pic := st.pics[v.ID]
+	if pic == nil {
+		st.pics[v.ID] = &ytPicture{loading: true}
+		id, url := v.ID, v.thumbURL()
+		return func() tea.Msg {
+			data, err := youtubeFetch(url)
+			if err != nil {
+				return YouTubeImageMsg{ID: id, Err: err}
+			}
+			img, err := composer.NewImage(data)
+			return YouTubeImageMsg{ID: id, Img: img, Err: err}
+		}
+	}
+	if pic.img == nil {
+		return nil
+	}
+	p := m.replyPreviewer()
+	c, r := ckFitBox(pic.img, cols, rows, p.CellAspect(), 1)
+	k := pixelsKey(pic.img, c, r)
+	if pic.key != k || pic.lines == nil {
+		pic.key, pic.lines = k, m.placeholderLines(pic.img, c, r)
+	}
+	p.mu.Lock()
+	asked := p.asked[k]
+	p.asked[k] = true
+	p.mu.Unlock()
+	if asked {
+		return nil
+	}
+	cw, ch := m.hostCellSize()
+	if cw <= 0 || ch <= 0 {
+		cw, ch = 8, 16
+	}
+	img, ground := pic.img, gumPalette(m.overlayUI()).Surface
+	return func() tea.Msg {
+		return replyPreviewMsg{pics: map[previewKey]*previewPicture{k: preparePicture(img, k, cw, ch, ground)}}
+	}
+}
+
+// youtubePlacements adds the picture of the thumbnail the YouTube preview
+// drew as placeholder cells, for the host to be sent it and its virtual
+// placement. A picture no frame draws any more is freed there.
+func (m *OS) youtubePlacements(want []previewPlacement) []previewPlacement {
+	g := &m.gotoPicker
+	if !g.open || !youtubeSource(g.source) || !m.threadPlaceholders() {
+		return want
+	}
+	v := m.youtubeVideoAt()
+	if v == nil {
+		return want
+	}
+	pic := g.yt.pics[v.ID]
+	if pic == nil || pic.lines == nil {
+		return want
+	}
+	return append(want, previewPlacement{key: pic.key, cols: pic.key.cols, rows: pic.key.rows, virtual: true})
 }
 
 // parseYouTubeDetail reads a video's page as the helper printed it.
@@ -508,6 +623,17 @@ func (m *OS) applyYouTubeMsg(msg tea.Msg) {
 		}
 		d := msg.Detail
 		st.details[msg.ID] = &d
+	case YouTubeImageMsg:
+		pic := st.pics[msg.ID]
+		if pic == nil {
+			return
+		}
+		pic.loading = false
+		if msg.Err != nil || msg.Img == nil {
+			pic.failed = true
+			break
+		}
+		pic.img = msg.Img
 	case YouTubeThumbMsg:
 		t := st.thumbs[msg.ID]
 		if t == nil || t.cols != msg.Cols || t.rows != msg.Rows {

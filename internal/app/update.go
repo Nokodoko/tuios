@@ -1313,6 +1313,9 @@ func (m *OS) handleMsg(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 			// until the board changes: a picture that came in is a change.
 			m.cockpitTouch()
 		}
+		if m.gotoPicker.open && youtubeSource(m.gotoPicker.source) {
+			m.MarkAllDirty()
+		}
 		return m, nil
 
 	case kbFileMsg:
@@ -2804,7 +2807,7 @@ func (m *OS) handleMsg(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		m.applyGotoFeed(msg)
 		return m, nil
 
-	case YouTubeDetailMsg, YouTubeThumbMsg, YouTubeDownloadedMsg:
+	case YouTubeDetailMsg, YouTubeThumbMsg, YouTubeImageMsg, YouTubeDownloadedMsg:
 		m.applyYouTubeMsg(msg)
 		return m, nil
 

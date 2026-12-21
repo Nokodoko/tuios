@@ -1,13 +1,18 @@
 package app
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"image"
+	"image/jpeg"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi/kitty"
 )
 
 // fakeYouTube stands in for the helper: what it was run with, and what each
@@ -72,8 +77,10 @@ func runYouTubeCmd(m *OS, cmd tea.Cmd) {
 			}
 		case GotoFeedMsg:
 			m.applyGotoFeed(msg)
-		case YouTubeDetailMsg, YouTubeThumbMsg, YouTubeDownloadedMsg:
+		case YouTubeDetailMsg, YouTubeThumbMsg, YouTubeImageMsg, YouTubeDownloadedMsg:
 			m.applyYouTubeMsg(msg)
+		case replyPreviewMsg:
+			m.applyReplyPreview(msg)
 		}
 	}
 	for range 8 {
@@ -142,6 +149,85 @@ func TestYouTubePickerListsForYouWithAPreview(t *testing.T) {
 	}
 	if info := fake.ran("info"); len(info) != 1 || info[0][1] != "https://www.youtube.com/watch?v=aaa" {
 		t.Errorf("the details were read from %v", info)
+	}
+}
+
+// TestYouTubeThumbnailIsAKittyPictureOnAPlaceholderHost: on a kitty host
+// that draws Unicode placeholders, the thumbnail is the picture itself, read
+// from its JPEG URL and drawn as placeholder cells, and the frame sends the
+// host the picture and its virtual placement; chafa is not run.
+func TestYouTubeThumbnailIsAKittyPictureOnAPlaceholderHost(t *testing.T) {
+	caps := &HostCapabilities{KittyGraphics: true, KittyPlaceholders: true, TerminalName: "kitty", CellWidth: 10, CellHeight: 20}
+	withClientCaps(t, caps)
+	var jpg bytes.Buffer
+	if err := jpeg.Encode(&jpg, image.NewRGBA(image.Rect(0, 0, 320, 180)), nil); err != nil {
+		t.Fatal(err)
+	}
+	var fetched []string
+	prevFetch := youtubeFetch
+	youtubeFetch = func(url string) ([]byte, error) { fetched = append(fetched, url); return jpg.Bytes(), nil }
+	t.Cleanup(func() { youtubeFetch = prevFetch })
+
+	fake := &fakeYouTube{}
+	prevPath, prevRun := youtubeHelperPath, youtubeRun
+	youtubeHelperPath = func() (string, error) { return "/opt/bin/" + youtubeHelper, nil }
+	youtubeRun = fake.run
+	t.Cleanup(func() { youtubeHelperPath, youtubeRun = prevPath, prevRun })
+	m := gotoSplitOS(t, 220, 60)
+	m.Caps = caps
+	m.KittyPassthrough = NewKittyPassthroughWithOptions(KittyPassthroughOptions{Output: &bytes.Buffer{}})
+	m.PostRenderWriter = NewPostRenderWriter(&bytes.Buffer{})
+	if !m.threadPlaceholders() {
+		t.Fatal("the test host does not draw placeholders")
+	}
+	m.OpenYouTubePicker()
+	runYouTubeCmd(m, nil)
+
+	if len(fetched) != 1 || fetched[0] != "https://i.ytimg.com/vi/aaa/a.jpg" {
+		t.Fatalf("the picture was read from %v", fetched)
+	}
+	if len(fake.ran("thumb")) != 0 {
+		t.Error("chafa drew the thumbnail on a placeholder host")
+	}
+	feedScreen(t, m)
+	content, _, _ := m.renderGotoPicker()
+	if !strings.ContainsRune(content, kitty.Placeholder) {
+		t.Fatal("the preview has no placeholder cells")
+	}
+	m.flushReplyPreviewForFrame()
+	p := m.replyPreview
+	p.mu.Lock()
+	held := p.placeholdersHeld()
+	p.mu.Unlock()
+	if !held {
+		t.Error("the frame did not send the host the picture")
+	}
+
+	m.CloseGotoPicker()
+	m.flushReplyPreviewForFrame()
+	p.mu.Lock()
+	held = p.placeholdersHeld()
+	p.mu.Unlock()
+	if held {
+		t.Error("the picture stayed on the host after the picker closed")
+	}
+}
+
+// TestYouTubeThumbURLPrefersJPEG: the picture path cannot decode WebP, so
+// the largest JPEG is taken, and YouTube's own when the listing has none.
+func TestYouTubeThumbURLPrefersJPEG(t *testing.T) {
+	var v ytVideo
+	if err := json.Unmarshal([]byte(`{"id":"x","thumbnails":[
+ {"url":"https://i.ytimg.com/vi/x/small.jpg?a=1","width":360},
+ {"url":"https://i.ytimg.com/vi_webp/x/big.webp","width":1280},
+ {"url":"https://i.ytimg.com/vi/x/big.jpg?a=2","width":720}]}`), &v); err != nil {
+		t.Fatal(err)
+	}
+	if got := v.thumbURL(); got != "https://i.ytimg.com/vi/x/big.jpg?a=2" {
+		t.Errorf("thumbURL is %q", got)
+	}
+	if got := (ytVideo{ID: "y"}).thumbURL(); got != "https://i.ytimg.com/vi/y/hqdefault.jpg" {
+		t.Errorf("with no listing thumbURL is %q", got)
 	}
 }
 
