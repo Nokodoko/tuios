@@ -110,24 +110,37 @@ func (v ytVideo) watchURL() string {
 	return "https://www.youtube.com/watch?v=" + v.ID
 }
 
-// thumbURL is the largest JPEG thumbnail the listing names, or YouTube's
-// own when it names none. WebP is passed over: the picture path cannot
-// decode it.
-func (v ytVideo) thumbURL() string {
-	best, bestWidth := "", 0
-	for _, t := range v.Thumbnails {
-		path, _, _ := strings.Cut(t.URL, "?")
-		if !strings.HasSuffix(path, ".jpg") {
+// thumbURLs are the video's thumbnails to try, best first: 16:9 at 1280,
+// 16:9 at 320, and 4:3 with bars, which every video has. They are YouTube's
+// plain URLs, not the ones a listing names: those carry a query that makes
+// YouTube answer WebP under a .jpg name, which the picture path cannot
+// decode. The plain ones answer JPEG.
+func (v ytVideo) thumbURLs() []string {
+	base := "https://i.ytimg.com/vi/" + v.ID + "/"
+	return []string{base + "hq720.jpg", base + "mqdefault.jpg", base + "hqdefault.jpg"}
+}
+
+// readThumbnail is the first of urls that reads as a picture the picture
+// path can decode.
+func readThumbnail(urls []string) (*composer.Image, error) {
+	err := errors.New("no thumbnail")
+	for _, url := range urls {
+		data, ferr := youtubeFetch(url)
+		if ferr != nil {
+			err = ferr
 			continue
 		}
-		if best == "" || t.Width > bestWidth {
-			best, bestWidth = t.URL, t.Width
+		img, ierr := composer.NewImage(data)
+		switch {
+		case ierr != nil:
+			err = ierr
+		case img.Format != "jpeg" && img.Format != "png":
+			err = errors.New("the thumbnail is " + img.Format)
+		default:
+			return img, nil
 		}
 	}
-	if best == "" {
-		best = "https://i.ytimg.com/vi/" + v.ID + "/hqdefault.jpg"
-	}
-	return best
+	return nil, err
 }
 
 // channel is who the video is by, "" when the listing does not say.
@@ -512,7 +525,7 @@ func (m *OS) youtubeWanted() tea.Cmd {
 		if t != nil {
 			st.thumbs[v.ID].lines = t.lines
 		}
-		id, url := v.ID, v.thumbURL()
+		id, url := v.ID, v.thumbURLs()[1]
 		cmds = append(cmds, func() tea.Msg {
 			out, err := youtubeRun(helper, "thumb", url, strconv.Itoa(cols), strconv.Itoa(height))
 			var lines []string
@@ -533,13 +546,9 @@ func (m *OS) youtubePictureWanted(st *youtubeState, v *ytVideo, cols, rows int) 
 	pic := st.pics[v.ID]
 	if pic == nil {
 		st.pics[v.ID] = &ytPicture{loading: true}
-		id, url := v.ID, v.thumbURL()
+		id, urls := v.ID, v.thumbURLs()
 		return func() tea.Msg {
-			data, err := youtubeFetch(url)
-			if err != nil {
-				return YouTubeImageMsg{ID: id, Err: err}
-			}
-			img, err := composer.NewImage(data)
+			img, err := readThumbnail(urls)
 			return YouTubeImageMsg{ID: id, Img: img, Err: err}
 		}
 	}

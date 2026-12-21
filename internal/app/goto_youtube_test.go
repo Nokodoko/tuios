@@ -2,7 +2,6 @@ package app
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"image"
 	"image/jpeg"
@@ -144,7 +143,7 @@ func TestYouTubePickerListsForYouWithAPreview(t *testing.T) {
 			t.Errorf("the For You picker does not show %q:\n%s", want, text)
 		}
 	}
-	if th := fake.ran("thumb"); len(th) != 1 || th[0][1] != "https://i.ytimg.com/vi/aaa/a.jpg" {
+	if th := fake.ran("thumb"); len(th) != 1 || th[0][1] != "https://i.ytimg.com/vi/aaa/mqdefault.jpg" {
 		t.Errorf("the thumbnail was drawn from %v", th)
 	}
 	if info := fake.ran("info"); len(info) != 1 || info[0][1] != "https://www.youtube.com/watch?v=aaa" {
@@ -183,7 +182,7 @@ func TestYouTubeThumbnailIsAKittyPictureOnAPlaceholderHost(t *testing.T) {
 	m.OpenYouTubePicker()
 	runYouTubeCmd(m, nil)
 
-	if len(fetched) != 1 || fetched[0] != "https://i.ytimg.com/vi/aaa/a.jpg" {
+	if len(fetched) != 1 || fetched[0] != "https://i.ytimg.com/vi/aaa/hq720.jpg" {
 		t.Fatalf("the picture was read from %v", fetched)
 	}
 	if len(fake.ran("thumb")) != 0 {
@@ -213,21 +212,41 @@ func TestYouTubeThumbnailIsAKittyPictureOnAPlaceholderHost(t *testing.T) {
 	}
 }
 
-// TestYouTubeThumbURLPrefersJPEG: the picture path cannot decode WebP, so
-// the largest JPEG is taken, and YouTube's own when the listing has none.
-func TestYouTubeThumbURLPrefersJPEG(t *testing.T) {
-	var v ytVideo
-	if err := json.Unmarshal([]byte(`{"id":"x","thumbnails":[
- {"url":"https://i.ytimg.com/vi/x/small.jpg?a=1","width":360},
- {"url":"https://i.ytimg.com/vi_webp/x/big.webp","width":1280},
- {"url":"https://i.ytimg.com/vi/x/big.jpg?a=2","width":720}]}`), &v); err != nil {
+// TestYouTubeThumbnailFallsBackToADecodableJPEG: the plain thumbnail URLs
+// are tried best first, and one that is missing or is not a JPEG or PNG (a
+// WebP, which the picture path cannot decode) gives way to the next.
+func TestYouTubeThumbnailFallsBackToADecodableJPEG(t *testing.T) {
+	var jpg bytes.Buffer
+	if err := jpeg.Encode(&jpg, image.NewRGBA(image.Rect(0, 0, 480, 360)), nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := v.thumbURL(); got != "https://i.ytimg.com/vi/x/big.jpg?a=2" {
-		t.Errorf("thumbURL is %q", got)
+	var webp bytes.Buffer
+	webp.WriteString("RIFF\x24\x00\x00\x00WEBPVP8 \x18\x00\x00\x00")
+	webp.Write(make([]byte, 24))
+	prev := youtubeFetch
+	t.Cleanup(func() { youtubeFetch = prev })
+	var asked []string
+	youtubeFetch = func(url string) ([]byte, error) {
+		asked = append(asked, url)
+		switch {
+		case strings.HasSuffix(url, "hq720.jpg"):
+			return nil, errors.New("404")
+		case strings.HasSuffix(url, "mqdefault.jpg"):
+			return webp.Bytes(), nil
+		}
+		return jpg.Bytes(), nil
 	}
-	if got := (ytVideo{ID: "y"}).thumbURL(); got != "https://i.ytimg.com/vi/y/hqdefault.jpg" {
-		t.Errorf("with no listing thumbURL is %q", got)
+	urls := ytVideo{ID: "x"}.thumbURLs()
+	want := []string{"https://i.ytimg.com/vi/x/hq720.jpg", "https://i.ytimg.com/vi/x/mqdefault.jpg", "https://i.ytimg.com/vi/x/hqdefault.jpg"}
+	if !slices.Equal(urls, want) {
+		t.Fatalf("thumbURLs are %q", urls)
+	}
+	img, err := readThumbnail(urls)
+	if err != nil || img.Format != "jpeg" || img.Width != 480 {
+		t.Fatalf("read %+v, %v; want the 480 wide JPEG", img, err)
+	}
+	if !slices.Equal(asked, want) {
+		t.Errorf("the URLs were tried as %q", asked)
 	}
 }
 
